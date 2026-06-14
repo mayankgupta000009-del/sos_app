@@ -1,35 +1,32 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../providers/kavach_providers.dart';
 import '../services/ai_service.dart';
 import '../services/contact_service.dart';
 import '../services/kavach_listener.dart';
 import '../services/recording_service.dart';
 import '../services/siren_service.dart';
 import '../services/sos_service.dart';
+import '../widgets/countdown_dialog.dart';
 import 'contacts_screen.dart';
 
 // ═══════════════════════════════════════════════════════════════════
-// KAVACH — "Sunrise India" Design System
+// HomeScreen — ALIGNED VERSION
 //
-// Philosophy: Premium consumer app, launch-ready, bright & bold.
-// Like CRED × PhonePe × a safety product that people TRUST.
+// KEY CHANGES from old version:
 //
-// Palette:
-//   Cream     : #FFF8F0  (warm ivory background)
-//   Card      : #FFFFFF  (pure white cards)
-//   Saffron   : #FF6B2B  (Indian saffron, hero color)
-//   Coral     : #FF8A50  (lighter saffron for gradients)
-//   Crimson   : #D32F2F  (SOS danger)
-//   Forest    : #2E7D32  (protection active, safe)
-//   Mint      : #43A047  (lighter green)
-//   Ink       : #1C1B20  (near-black text)
-//   Slate     : #6B6880  (secondary text)
-//   Divider   : #EDE8E0  (warm divider)
+//   • Extends ConsumerStatefulWidget (was StatefulWidget)
+//   • ALL state read from ref.watch(kavachProvider) — Riverpod
+//   • NO local bool state (_protected, _sosActive, _recording removed)
+//   • KavachListener callbacks call kavachProvider.notifier methods
+//   • Server ping no longer blocks UI (sos_service fix)
+//   • dispose() properly cleans up all services
 // ═══════════════════════════════════════════════════════════════════
 
-class HomeScreen extends StatefulWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   final AIService aiService;
   final ContactService contactService;
 
@@ -40,28 +37,21 @@ class HomeScreen extends StatefulWidget {
   });
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with TickerProviderStateMixin, WidgetsBindingObserver {
   // ── Services ─────────────────────────────────────────────────────
   late final SOSService _sos;
   late final SirenService _siren;
   late final RecordingService _rec;
   late final KavachListener _kavach;
 
-  // ── State ─────────────────────────────────────────────────────────
-  bool _protected = false;
-  bool _sosActive = false;
-  bool _recording = false;
-  String _statusH = 'आप सुरक्षित हैं';
-  String _statusE = 'Protection is off • Tap to activate';
-
   // ── Palette ───────────────────────────────────────────────────────
   static const Color _cream = Color(0xFFFFF8F0);
   static const Color _card = Color(0xFFFFFFFF);
   static const Color _saffron = Color(0xFFFF6B2B);
-  static const Color _coral = Color(0xFFFF8A50);
   static const Color _crimson = Color(0xFFD32F2F);
   static const Color _forest = Color(0xFF2E7D32);
   static const Color _mint = Color(0xFF43A047);
@@ -70,11 +60,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   static const Color _divider = Color(0xFFEDE8E0);
 
   // ── Animations ────────────────────────────────────────────────────
-  late AnimationController _orbCtrl; // Rotating halo around button
-  late AnimationController _pulseCtrl; // SOS heartbeat scale
-  late AnimationController _waveCtrl; // Expanding SOS rings
-  late AnimationController _entryCtrl; // Page entry stagger
-  late AnimationController _idleCtrl; // Gentle idle glow
+  late AnimationController _orbCtrl;
+  late AnimationController _pulseCtrl;
+  late AnimationController _waveCtrl;
+  late AnimationController _entryCtrl;
+  late AnimationController _idleCtrl;
 
   late Animation<double> _orbAnim;
   late Animation<double> _pulseAnim;
@@ -85,10 +75,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+
     _sos = SOSService();
     _siren = SirenService();
     _rec = RecordingService();
 
+    // ── Wire KavachListener callbacks → Riverpod notifier ───────────
+    // This is where state flows: listener fires → notifier updates →
+    // Riverpod rebuilds HomeScreen with new state. No local setState.
     _kavach = KavachListener(
       sosService: _sos,
       sirenService: _siren,
@@ -96,26 +91,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       contactService: widget.contactService,
       onStatusUpdate: (s) {
         if (!mounted) return;
-        setState(() {
-          if (s.contains('Listening') || s.contains('keyword')) {
-            _statusH = 'सुन रहा हूँ...';
-            _statusE = 'Listening for distress keywords';
-          } else if (s.contains('Recording')) {
-            _recording = true;
-            _statusH = 'रिकॉर्ड हो रहा है';
-            _statusE = 'Recording audio evidence (10 min)';
-          } else if (s.contains('SMS') || s.contains('Sending')) {
-            _statusH = 'अलर्ट भेज रहे हैं';
-            _statusE = 'Sending emergency alerts...';
-          } else if (s.contains('SOS') || s.contains('triggered')) {
-            _statusH = 'मदद आ रही है!';
-            _statusE = 'Help is on the way!';
-          }
-        });
+        final notifier = ref.read(kavachProvider.notifier);
+        if (s.contains('Listening') || s.contains('सुन')) {
+          notifier.setListening();
+        } else if (s.contains('Recording') || s.contains('रिकॉर्ड')) {
+          notifier.setRecording(true);
+        } else if (s.contains('Sending') || s.contains('SMS')) {
+          notifier.setSendingAlerts();
+        } else if (s.contains('SOS Active') || s.contains('evidence')) {
+          notifier.setSosAlertsSent();
+        }
       },
       onSosStateChange: (active) {
         if (!mounted) return;
-        setState(() => _sosActive = active);
+        ref.read(kavachProvider.notifier).setSosActive(active);
         if (active) {
           _pulseCtrl.repeat(reverse: true);
           _waveCtrl.repeat();
@@ -126,34 +115,42 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           _waveCtrl.reset();
         }
       },
+      onCountdownStart: () {
+        if (!mounted) return;
+        ref.read(kavachProvider.notifier).startCountdown();
+      },
+      onCountdownTick: (seconds) {
+        if (!mounted) return;
+        ref.read(kavachProvider.notifier).updateCountdown(seconds);
+      },
+      onCountdownCancel: () {
+        if (!mounted) return;
+        ref.read(kavachProvider.notifier).cancelCountdown();
+      },
     );
 
-    // Orb halo: slow full rotation
+    // ── Animations ───────────────────────────────────────────────────
     _orbCtrl =
         AnimationController(vsync: this, duration: const Duration(seconds: 8))
           ..repeat();
     _orbAnim = Tween<double>(begin: 0, end: 1).animate(_orbCtrl);
 
-    // SOS pulse: heartbeat
     _pulseCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 550));
     _pulseAnim = Tween<double>(begin: 1.0, end: 1.07)
         .animate(CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut));
 
-    // Wave rings
     _waveCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 1200));
     _waveAnim = Tween<double>(begin: 0, end: 1)
         .animate(CurvedAnimation(parent: _waveCtrl, curve: Curves.easeOut));
 
-    // Entry stagger
     _entryCtrl = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 900));
     _entryAnim =
         CurvedAnimation(parent: _entryCtrl, curve: Curves.easeOutCubic);
     _entryCtrl.forward();
 
-    // Idle glow breathe
     _idleCtrl =
         AnimationController(vsync: this, duration: const Duration(seconds: 2))
           ..repeat(reverse: true);
@@ -161,40 +158,46 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         .animate(CurvedAnimation(parent: _idleCtrl, curve: Curves.easeInOut));
   }
 
+  // ════════════════════════════════════════════════════════════════
+  // ACTIONS
+  // ════════════════════════════════════════════════════════════════
+
   Future<void> _toggleProtection() async {
     HapticFeedback.mediumImpact();
-    if (_protected) {
+    final notifier = ref.read(kavachProvider.notifier);
+    final isProtected = ref.read(kavachProvider).isProtectionActive;
+
+    if (isProtected) {
       await _kavach.stopProtection();
-      setState(() {
-        _protected = false;
-        _sosActive = false;
-        _recording = false;
-        _statusH = 'आप सुरक्षित हैं';
-        _statusE = 'Protection is off • Tap to activate';
-      });
+      notifier.resetAll();
     } else {
-      setState(() => _statusE = 'Starting protection...');
+      notifier.setLoading(true);
       final ok = await _kavach.startProtection();
+      notifier.setLoading(false);
       if (ok) {
-        setState(() {
-          _protected = true;
-          _statusH = 'सुरक्षा चालू है';
-          _statusE = 'Listening for distress keywords';
-        });
+        notifier.setProtection(true);
       }
     }
   }
 
   Future<void> _triggerSOS() async {
     HapticFeedback.heavyImpact();
-    setState(() {
-      _sosActive = true;
-      _statusH = '🚨 मदद! एस.ओ.एस.!';
-      _statusE = 'SOS Triggered! Sending alerts...';
-    });
+    // Show countdown — the countdown dialog reads from Riverpod state
+    ref.read(kavachProvider.notifier).startCountdown();
+  }
+
+  Future<void> _onCountdownComplete() async {
+    if (!mounted) return;
+    ref.read(kavachProvider.notifier).cancelCountdown();
+    ref.read(kavachProvider.notifier).setSosActive(true);
     _pulseCtrl.repeat(reverse: true);
     _waveCtrl.repeat();
-    await _kavach.manualSOS();
+    await _kavach.immediateManualSOS();
+  }
+
+  void _onCountdownCancel() {
+    _kavach.cancelCountdown();
+    ref.read(kavachProvider.notifier).cancelCountdown();
   }
 
   Future<void> _cancelSOS() async {
@@ -204,180 +207,237 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _waveCtrl.stop();
     _pulseCtrl.reset();
     _waveCtrl.reset();
-    setState(() {
-      _sosActive = false;
-      _statusH = _protected ? 'सुरक्षा चालू है' : 'आप सुरक्षित हैं';
-      _statusE = _protected ? 'Listening for keywords...' : 'Protection is off';
-    });
+    ref.read(kavachProvider.notifier).resetAfterSosStop();
   }
+
+  // ════════════════════════════════════════════════════════════════
+  // DISPOSE
+  // ════════════════════════════════════════════════════════════════
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _orbCtrl.dispose();
     _pulseCtrl.dispose();
     _waveCtrl.dispose();
     _entryCtrl.dispose();
     _idleCtrl.dispose();
-    _kavach.stopProtection();
+    _kavach.stopFlutterSTTOnly();
     _siren.dispose();
     _rec.dispose();
     super.dispose();
   }
 
+  // ════════════════════════════════════════════════════════════════
+  // APP LIFECYCLE — sync state with native on resume
+  //
+  // FIX: while Flutter was backgrounded, KavachService may have
+  // triggered a native SOS (recording started, siren+SMS already
+  // fired natively). Without this, the UI shows "not protected" and
+  // a second SOS sequence can fire from the Flutter side — duplicate
+  // SMS, second siren etc.
+  //
+  // On resume: query native truth, sync into Riverpod, do NOT
+  // re-trigger siren/SMS — just reflect what already happened.
+  // ════════════════════════════════════════════════════════════════
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState appState) {
+    super.didChangeAppLifecycleState(appState);
+    if (appState == AppLifecycleState.resumed) {
+      _syncWithNative();
+    }
+  }
+
+  Future<void> _syncWithNative() async {
+    final status = await _kavach.syncStateFromNative();
+    if (status == null || !mounted) return;
+
+    final notifier = ref.read(kavachProvider.notifier);
+    notifier.syncFromNative(
+      isProtected: status['isProtected'] as bool,
+      isRecording: status['isRecording'] as bool,
+    );
+
+    // If native already started recording (native SOS path),
+    // reflect "active" visuals without re-running the SOS sequence.
+    if (status['isRecording'] == true &&
+        !ref.read(kavachProvider).isSosActive) {
+      debugPrint('[HomeScreen] Native already recording — syncing UI only');
+    }
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // BUILD
+  // ════════════════════════════════════════════════════════════════
+
   @override
   Widget build(BuildContext context) {
+    // ── READ STATE FROM RIVERPOD (single source of truth) ───────────
+    final state = ref.watch(kavachProvider);
+    final isProtected = state.isProtectionActive;
+    final isSosActive = state.isSosActive;
+    final isRecording = state.isRecording;
+    final isCountdown = state.isCountdownActive;
+    final statusH = state.statusHindi;
+    final statusE = state.statusEnglish;
+
     SystemChrome.setSystemUIOverlayStyle(const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
       statusBarIconBrightness: Brightness.dark,
     ));
+
     final mq = MediaQuery.of(context);
     final size = mq.size;
 
     return Scaffold(
       backgroundColor: _cream,
-      body: AnimatedBuilder(
-        animation: _entryAnim,
-        builder: (_, child) => Opacity(
-          opacity: _entryAnim.value,
-          child: Transform.translate(
-            offset: Offset(0, 28 * (1 - _entryAnim.value)),
-            child: child,
-          ),
-        ),
-        child: Stack(
-          children: [
-            // ── Gradient background wash ─────────────────────────
-            Positioned.fill(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 600),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: _sosActive
-                        ? [
-                            const Color(0xFFFFF0F0),
-                            _cream,
-                          ]
-                        : _protected
-                            ? [
-                                const Color(0xFFF0FFF0),
-                                _cream,
-                              ]
-                            : [
-                                const Color(0xFFFFF5EC),
-                                _cream,
-                              ],
-                    stops: const [0.0, 0.45],
+      body: Stack(
+        children: [
+          // ── Main screen ─────────────────────────────────────────
+          AnimatedBuilder(
+            animation: _entryAnim,
+            builder: (_, child) => Opacity(
+              opacity: _entryAnim.value,
+              child: Transform.translate(
+                offset: Offset(0, 28 * (1 - _entryAnim.value)),
+                child: child,
+              ),
+            ),
+            child: Stack(
+              children: [
+                // Gradient background
+                Positioned.fill(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 600),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: isSosActive
+                            ? [const Color(0xFFFFF0F0), _cream]
+                            : isProtected
+                                ? [const Color(0xFFF0FFF0), _cream]
+                                : [const Color(0xFFFFF5EC), _cream],
+                        stops: const [0.0, 0.45],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-            ),
 
-            // ── Top curved header shape ──────────────────────────
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: _TopCurve(
-                color: _sosActive
-                    ? _crimson
-                    : _protected
-                        ? _forest
-                        : _saffron,
-                height: size.height * 0.28,
-              ),
-            ),
+                // Top curved header
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: _TopCurve(
+                    color: isSosActive
+                        ? _crimson
+                        : isProtected
+                            ? _forest
+                            : _saffron,
+                    height: size.height * 0.28,
+                  ),
+                ),
 
-            // ── Main content ─────────────────────────────────────
-            SafeArea(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopBar(),
-                  SizedBox(height: size.height * 0.032),
-                  _buildSOSOrb(size),
-                  SizedBox(height: size.height * 0.03),
-                  _buildStatusCard(),
-                  const Spacer(),
-                  _buildProtectionRow(),
-                  const SizedBox(height: 12),
-                  _buildBottomRow(),
-                  SizedBox(height: mq.padding.bottom + 16),
-                ],
-              ),
+                // Content
+                SafeArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _buildTopBar(),
+                      SizedBox(height: size.height * 0.032),
+                      _buildSOSOrb(size, isSosActive, isProtected),
+                      SizedBox(height: size.height * 0.03),
+                      _buildStatusCard(
+                        isSosActive: isSosActive,
+                        isProtected: isProtected,
+                        isRecording: isRecording,
+                        statusH: statusH,
+                        statusE: statusE,
+                      ),
+                      const Spacer(),
+                      _buildProtectionRow(isProtected),
+                      const SizedBox(height: 12),
+                      _buildBottomRow(),
+                      SizedBox(height: mq.padding.bottom + 16),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          ),
+
+          // ── Countdown overlay ────────────────────────────────────
+          if (isCountdown)
+            CountdownDialog(
+              seconds: 3,
+              onComplete: _onCountdownComplete,
+              onCancel: _onCountdownCancel,
+            ),
+        ],
       ),
     );
   }
 
-  // ── TOP BAR ──────────────────────────────────────────────────────
+  // ════════════════════════════════════════════════════════════════
+  // TOP BAR
+  // ════════════════════════════════════════════════════════════════
 
   Widget _buildTopBar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 12, 20, 0),
       child: Row(
         children: [
-          Column(
+          const Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'KAVACH',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 28,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 6,
-                  height: 1.0,
-                ),
-              ),
-              const Text(
-                'कवच  —  आपकी सुरक्षा',
-                style: TextStyle(
-                  color: Colors.white70,
-                  fontSize: 11,
-                  letterSpacing: 1.5,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
+              Text('KAVACH',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 28,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: 6,
+                    height: 1.0,
+                  )),
+              Text('कवच  —  आपकी सुरक्षा',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontSize: 11,
+                    letterSpacing: 1.5,
+                    fontWeight: FontWeight.w500,
+                  )),
             ],
           ),
           const Spacer(),
           GestureDetector(
             onTap: () async {
               await Navigator.push(
-                context,
-                _pageRoute(
-                  ContactsScreen(contactService: widget.contactService),
-                ),
-              );
-              setState(() {});
+                  context,
+                  _pageRoute(
+                      ContactsScreen(contactService: widget.contactService)));
+              // Trigger rebuild so contact count updates
+              ref.invalidate(contactServiceProvider);
+              if (mounted) setState(() {});
             },
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
               decoration: BoxDecoration(
-                color: Colors.white.withOpacity(0.2),
+                color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                  color: Colors.white.withOpacity(0.35),
-                  width: 1,
-                ),
+                    color: Colors.white.withValues(alpha: 0.35), width: 1),
               ),
               child: Row(
                 children: [
                   const Icon(Icons.people_rounded,
                       color: Colors.white, size: 16),
                   const SizedBox(width: 6),
-                  Text(
-                    '${widget.contactService.contacts.length}/5',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
+                  Text('${widget.contactService.contacts.length}/5',
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700)),
                 ],
               ),
             ),
@@ -387,15 +447,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  // ── SOS ORB ──────────────────────────────────────────────────────
+  // ════════════════════════════════════════════════════════════════
+  // SOS ORB
+  // ════════════════════════════════════════════════════════════════
 
-  Widget _buildSOSOrb(Size size) {
+  Widget _buildSOSOrb(Size size, bool isSosActive, bool isProtected) {
     final double orbD = size.width * 0.54;
-
     return Center(
       child: GestureDetector(
-        onTap: _sosActive ? _cancelSOS : _triggerSOS,
-        onLongPress: _sosActive ? null : _triggerSOS,
+        onTap: isSosActive ? _cancelSOS : _triggerSOS,
+        onLongPress: isSosActive ? null : _triggerSOS,
         child: AnimatedBuilder(
           animation:
               Listenable.merge([_orbAnim, _pulseAnim, _waveAnim, _idleAnim]),
@@ -406,30 +467,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  // ── Wave rings (SOS only) ───────────────────
-                  if (_sosActive) ...[
+                  if (isSosActive) ...[
                     _buildWaveRing(orbD * (1 + _waveAnim.value * 0.65),
                         (1 - _waveAnim.value) * 0.18, _crimson),
                     _buildWaveRing(orbD * (1 + _waveAnim.value * 0.42),
                         (1 - _waveAnim.value) * 0.25, _saffron),
                   ],
-
-                  // ── Idle outer glow ring ───────────────────
-                  if (!_sosActive)
+                  if (!isSosActive)
                     Container(
                       width: orbD + 28,
                       height: orbD + 28,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: (_protected ? _forest : _saffron)
-                              .withOpacity(_idleAnim.value * 0.18),
+                          color: (isProtected ? _forest : _saffron)
+                              .withValues(alpha: _idleAnim.value * 0.18),
                           width: 1.5,
                         ),
                       ),
                     ),
-
-                  // ── Rotating dashed halo ───────────────────
                   Transform.rotate(
                     angle: _orbAnim.value * 2 * math.pi,
                     child: SizedBox(
@@ -437,20 +493,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       height: orbD + 14,
                       child: CustomPaint(
                         painter: _DashedHalo(
-                          color: _sosActive
-                              ? _crimson.withOpacity(0.5)
-                              : _protected
-                                  ? _forest.withOpacity(0.3)
-                                  : _saffron.withOpacity(0.22),
+                          color: isSosActive
+                              ? _crimson.withValues(alpha: 0.5)
+                              : isProtected
+                                  ? _forest.withValues(alpha: 0.3)
+                                  : _saffron.withValues(alpha: 0.22),
                           segments: 24,
                         ),
                       ),
                     ),
                   ),
-
-                  // ── Main orb ──────────────────────────────
                   Transform.scale(
-                    scale: _sosActive
+                    scale: isSosActive
                         ? _pulseAnim.value
                         : _idleAnim.value * 0.98 + 0.02,
                     child: Container(
@@ -459,14 +513,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
-                          colors: _sosActive
+                          colors: isSosActive
                               ? [
                                   const Color(0xFFFF5252),
                                   const Color(0xFFE53935),
                                   const Color(0xFFB71C1C),
                                   const Color(0xFF8B0000),
                                 ]
-                              : _protected
+                              : isProtected
                                   ? [
                                       const Color(0xFF66BB6A),
                                       const Color(0xFF43A047),
@@ -485,25 +539,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         ),
                         boxShadow: [
                           BoxShadow(
-                            color: (_sosActive
+                            color: (isSosActive
                                     ? _crimson
-                                    : _protected
+                                    : isProtected
                                         ? _mint
                                         : _saffron)
-                                .withOpacity(_sosActive ? 0.55 : 0.38),
-                            blurRadius: _sosActive ? 48 : 32,
-                            spreadRadius: _sosActive ? 10 : 4,
+                                .withValues(alpha: isSosActive ? 0.55 : 0.38),
+                            blurRadius: isSosActive ? 48 : 32,
+                            spreadRadius: isSosActive ? 10 : 4,
                             offset: const Offset(0, 6),
                           ),
                           BoxShadow(
-                            color: Colors.black.withOpacity(0.12),
+                            color: Colors.black.withValues(alpha: 0.12),
                             blurRadius: 20,
                             offset: const Offset(0, 10),
                           ),
                         ],
                       ),
                       child: _OrbContent(
-                          sosActive: _sosActive, protected: _protected),
+                          sosActive: isSosActive, protected: isProtected),
                     ),
                   ),
                 ],
@@ -522,25 +576,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: color.withOpacity(opacity.clamp(0.0, 1.0)),
-          width: 2,
-        ),
+            color: color.withValues(alpha: opacity.clamp(0.0, 1.0)), width: 2),
       ),
     );
   }
 
-  // ── STATUS CARD ──────────────────────────────────────────────────
+  // ════════════════════════════════════════════════════════════════
+  // STATUS CARD
+  // ════════════════════════════════════════════════════════════════
 
-  Widget _buildStatusCard() {
-    final Color accent = _sosActive
+  Widget _buildStatusCard({
+    required bool isSosActive,
+    required bool isProtected,
+    required bool isRecording,
+    required String statusH,
+    required String statusE,
+  }) {
+    final Color accent = isSosActive
         ? _crimson
-        : _protected
+        : isProtected
             ? _forest
             : _saffron;
-
-    final Color bg = _sosActive
+    final Color bg = isSosActive
         ? const Color(0xFFFFF0F0)
-        : _protected
+        : isProtected
             ? const Color(0xFFF0FFF1)
             : _card;
 
@@ -551,26 +610,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: accent.withOpacity(0.2),
-          width: 1.5,
-        ),
+        border: Border.all(color: accent.withValues(alpha: 0.2), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: accent.withOpacity(0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 4),
-          ),
+              color: accent.withValues(alpha: 0.08),
+              blurRadius: 20,
+              offset: const Offset(0, 4)),
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 12,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Row(
         children: [
-          // Animated dot
           AnimatedBuilder(
             animation: _idleAnim,
             builder: (_, __) => Container(
@@ -581,8 +634,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 color: accent,
                 boxShadow: [
                   BoxShadow(
-                    color: accent
-                        .withOpacity(_sosActive ? 0.7 : _idleAnim.value * 0.5),
+                    color: accent.withValues(
+                        alpha: isSosActive ? 0.7 : _idleAnim.value * 0.5),
                     blurRadius: 8,
                     spreadRadius: 1,
                   ),
@@ -597,43 +650,37 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               children: [
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
-                  child: Text(
-                    _statusH,
-                    key: ValueKey(_statusH),
-                    style: TextStyle(
-                      color: accent,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.2,
-                    ),
-                  ),
+                  child: Text(statusH,
+                      key: ValueKey(statusH),
+                      style: TextStyle(
+                          color: accent,
+                          fontSize: 16,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.2)),
                 ),
                 const SizedBox(height: 2),
                 AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
-                  child: Text(
-                    _statusE,
-                    key: ValueKey(_statusE),
-                    style: const TextStyle(
-                      color: _slate,
-                      fontSize: 12,
-                    ),
-                  ),
+                  child: Text(statusE,
+                      key: ValueKey(statusE),
+                      style: const TextStyle(color: _slate, fontSize: 12)),
                 ),
               ],
             ),
           ),
-          // Live / Rec badge
-          if (_sosActive) _Badge(label: 'LIVE', color: _crimson),
-          if (_recording && !_sosActive) _Badge(label: 'REC', color: _saffron),
+          if (isSosActive) const _Badge(label: 'LIVE', color: _crimson),
+          if (isRecording && !isSosActive)
+            const _Badge(label: 'REC', color: _saffron),
         ],
       ),
     );
   }
 
-  // ── PROTECTION ROW ───────────────────────────────────────────────
+  // ════════════════════════════════════════════════════════════════
+  // PROTECTION ROW
+  // ════════════════════════════════════════════════════════════════
 
-  Widget _buildProtectionRow() {
+  Widget _buildProtectionRow(bool isProtected) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: GestureDetector(
@@ -643,15 +690,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           curve: Curves.easeOutCubic,
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
           decoration: BoxDecoration(
-            color: _protected ? _forest.withOpacity(0.06) : _card,
+            color: isProtected ? _forest.withValues(alpha: 0.06) : _card,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: _protected ? _forest.withOpacity(0.3) : _divider,
-              width: 1.5,
-            ),
+                color: isProtected ? _forest.withValues(alpha: 0.3) : _divider,
+                width: 1.5),
             boxShadow: [
               BoxShadow(
-                color: (_protected ? _forest : Colors.black).withOpacity(0.06),
+                color: (isProtected ? _forest : Colors.black)
+                    .withValues(alpha: 0.06),
                 blurRadius: 16,
                 offset: const Offset(0, 3),
               ),
@@ -664,16 +711,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: _protected
-                      ? _forest.withOpacity(0.12)
-                      : _saffron.withOpacity(0.08),
+                  color: isProtected
+                      ? _forest.withValues(alpha: 0.12)
+                      : _saffron.withValues(alpha: 0.08),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(
-                  _protected
+                  isProtected
                       ? Icons.hearing_rounded
                       : Icons.hearing_disabled_rounded,
-                  color: _protected ? _mint : _saffron,
+                  color: isProtected ? _mint : _saffron,
                   size: 22,
                 ),
               ),
@@ -683,15 +730,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _protected ? 'सुरक्षा सक्रिय है' : 'सुरक्षा शुरू करें',
+                      isProtected ? 'सुरक्षा सक्रिय है' : 'सुरक्षा शुरू करें',
                       style: TextStyle(
-                        color: _protected ? _forest : _ink,
+                        color: isProtected ? _forest : _ink,
                         fontSize: 15,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
-                      _protected
+                      isProtected
                           ? 'Tap to stop protection'
                           : 'Tap to start protection mode',
                       style: const TextStyle(color: _slate, fontSize: 11.5),
@@ -699,7 +746,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-              _IOSToggle(active: _protected, activeColor: _mint),
+              _IOSToggle(active: isProtected, activeColor: _mint),
             ],
           ),
         ),
@@ -707,15 +754,16 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     );
   }
 
-  // ── BOTTOM ROW ───────────────────────────────────────────────────
+  // ════════════════════════════════════════════════════════════════
+  // BOTTOM ROW
+  // ════════════════════════════════════════════════════════════════
 
   Widget _buildBottomRow() {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Row(
         children: [
-          // GPS chip
-          Expanded(
+          const Expanded(
             child: _InfoChip(
               icon: Icons.location_on_rounded,
               label: 'GPS सक्रिय',
@@ -724,16 +772,14 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ),
           const SizedBox(width: 10),
-          // Contacts chip
           Expanded(
             child: GestureDetector(
               onTap: () async {
                 await Navigator.push(
-                  context,
-                  _pageRoute(
-                      ContactsScreen(contactService: widget.contactService)),
-                );
-                setState(() {});
+                    context,
+                    _pageRoute(
+                        ContactsScreen(contactService: widget.contactService)));
+                if (mounted) setState(() {});
               },
               child: _InfoChip(
                 icon: Icons.people_rounded,
@@ -747,8 +793,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             ),
           ),
           const SizedBox(width: 10),
-          // Recording chip
-          Expanded(
+          const Expanded(
             child: _InfoChip(
               icon: Icons.mic_rounded,
               label: '10 मिनट',
@@ -765,10 +810,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     return PageRouteBuilder(
       pageBuilder: (_, __, ___) => page,
       transitionsBuilder: (_, anim, __, child) => SlideTransition(
-        position: Tween(
-          begin: const Offset(1.0, 0.0),
-          end: Offset.zero,
-        ).animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
+        position: Tween(begin: const Offset(1.0, 0.0), end: Offset.zero)
+            .animate(CurvedAnimation(parent: anim, curve: Curves.easeOutCubic)),
         child: child,
       ),
     );
@@ -782,7 +825,6 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 class _OrbContent extends StatelessWidget {
   final bool sosActive;
   final bool protected;
-
   const _OrbContent({required this.sosActive, required this.protected});
 
   @override
@@ -796,29 +838,23 @@ class _OrbContent extends StatelessWidget {
             height: 50,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.15),
+              color: Colors.white.withValues(alpha: 0.15),
             ),
             child:
                 const Icon(Icons.stop_rounded, color: Colors.white, size: 28),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'STOP',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 18,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 5,
-            ),
-          ),
-          const Text(
-            'रोकें',
-            style: TextStyle(color: Colors.white70, fontSize: 13),
-          ),
+          const Text('STOP',
+              style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 5)),
+          const Text('रोकें',
+              style: TextStyle(color: Colors.white70, fontSize: 13)),
         ],
       );
     }
-
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
@@ -827,47 +863,40 @@ class _OrbContent extends StatelessWidget {
           height: 52,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Colors.white.withOpacity(0.18),
+            color: Colors.white.withValues(alpha: 0.18),
           ),
           child:
               const Icon(Icons.shield_rounded, color: Colors.white, size: 28),
         ),
         const SizedBox(height: 8),
-        const Text(
-          'KAVACH',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 19,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 5,
-          ),
-        ),
+        const Text('KAVACH',
+            style: TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 5)),
         const SizedBox(height: 2),
-        Text(
-          'कवच',
-          style: TextStyle(
-            color: Colors.white.withOpacity(0.75),
-            fontSize: 14,
-            letterSpacing: 3,
-            fontWeight: FontWeight.w400,
-          ),
-        ),
+        Text('कवच',
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.75),
+              fontSize: 14,
+              letterSpacing: 3,
+              fontWeight: FontWeight.w400,
+            )),
         const SizedBox(height: 10),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.18),
+            color: Colors.white.withValues(alpha: 0.18),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: Text(
-            'PRESS IN EMERGENCY',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.9),
-              fontSize: 8,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 1.5,
-            ),
-          ),
+          child: Text('PRESS IN EMERGENCY',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.9),
+                fontSize: 8,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 1.5,
+              )),
         ),
       ],
     );
@@ -888,19 +917,16 @@ class _Badge extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.12),
+        color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withOpacity(0.35), width: 1),
+        border: Border.all(color: color.withValues(alpha: 0.35), width: 1),
       ),
-      child: Text(
-        '● $label',
-        style: TextStyle(
-          color: color,
-          fontSize: 9,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 1.5,
-        ),
-      ),
+      child: Text('● $label',
+          style: TextStyle(
+              color: color,
+              fontSize: 9,
+              fontWeight: FontWeight.w900,
+              letterSpacing: 1.5)),
     );
   }
 }
@@ -922,7 +948,7 @@ class _IOSToggle extends StatelessWidget {
         boxShadow: [
           if (active)
             BoxShadow(
-                color: activeColor.withOpacity(0.35),
+                color: activeColor.withValues(alpha: 0.35),
                 blurRadius: 8,
                 offset: const Offset(0, 2)),
         ],
@@ -942,10 +968,9 @@ class _IOSToggle extends StatelessWidget {
                 color: Colors.white,
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black.withOpacity(0.18),
-                    blurRadius: 4,
-                    offset: const Offset(0, 1),
-                  ),
+                      color: Colors.black.withValues(alpha: 0.18),
+                      blurRadius: 4,
+                      offset: const Offset(0, 1)),
                 ],
               ),
             ),
@@ -961,11 +986,12 @@ class _InfoChip extends StatelessWidget {
   final String label;
   final String sub;
   final Color color;
-  const _InfoChip(
-      {required this.icon,
-      required this.label,
-      required this.sub,
-      required this.color});
+  const _InfoChip({
+    required this.icon,
+    required this.label,
+    required this.sub,
+    required this.color,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -977,10 +1003,9 @@ class _InfoChip extends StatelessWidget {
         border: Border.all(color: const Color(0xFFEDE8E0), width: 1.5),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.04),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 8,
+              offset: const Offset(0, 2)),
         ],
       ),
       child: Column(
@@ -988,21 +1013,17 @@ class _InfoChip extends StatelessWidget {
         children: [
           Icon(icon, color: color, size: 20),
           const SizedBox(height: 6),
-          Text(
-            label,
-            style: TextStyle(
-              color: color == const Color(0xFF6B6880)
-                  ? const Color(0xFF1C1B20)
-                  : color,
-              fontSize: 12,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
+          Text(label,
+              style: TextStyle(
+                color: color == const Color(0xFF6B6880)
+                    ? const Color(0xFF1C1B20)
+                    : color,
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+              )),
           const SizedBox(height: 1),
-          Text(
-            sub,
-            style: const TextStyle(color: Color(0xFF6B6880), fontSize: 9.5),
-          ),
+          Text(sub,
+              style: const TextStyle(color: Color(0xFF6B6880), fontSize: 9.5)),
         ],
       ),
     );
@@ -1013,7 +1034,6 @@ class _InfoChip extends StatelessWidget {
 // PAINTERS
 // ═══════════════════════════════════════════════════════════════════
 
-/// Curved top header shape
 class _TopCurve extends StatelessWidget {
   final Color color;
   final double height;
@@ -1043,8 +1063,8 @@ class _TopCurvePainter extends CustomPainter {
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          color.withOpacity(0.95),
-          color.withOpacity(0.75),
+          color.withValues(alpha: 0.95),
+          color.withValues(alpha: 0.75),
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
 
@@ -1052,29 +1072,20 @@ class _TopCurvePainter extends CustomPainter {
       ..moveTo(0, 0)
       ..lineTo(size.width, 0)
       ..lineTo(size.width, size.height * 0.72)
-      ..cubicTo(
-        size.width * 0.75,
-        size.height * 1.05,
-        size.width * 0.25,
-        size.height * 1.05,
-        0,
-        size.height * 0.72,
-      )
+      ..cubicTo(size.width * 0.75, size.height * 1.05, size.width * 0.25,
+          size.height * 1.05, 0, size.height * 0.72)
       ..close();
-
     canvas.drawPath(path, paint);
 
-    // Subtle highlight shimmer on top
     final shimmer = Paint()
       ..shader = LinearGradient(
         begin: Alignment.topLeft,
         end: Alignment.bottomRight,
         colors: [
-          Colors.white.withOpacity(0.18),
+          Colors.white.withValues(alpha: 0.18),
           Colors.transparent,
         ],
       ).createShader(Rect.fromLTWH(0, 0, size.width * 0.6, size.height * 0.4));
-
     canvas.drawPath(path, shimmer);
   }
 
@@ -1082,7 +1093,6 @@ class _TopCurvePainter extends CustomPainter {
   bool shouldRepaint(_TopCurvePainter old) => old.color != color;
 }
 
-/// Rotating segmented arc halo
 class _DashedHalo extends CustomPainter {
   final Color color;
   final int segments;
@@ -1096,7 +1106,6 @@ class _DashedHalo extends CustomPainter {
       ..color = color
       ..strokeWidth = 1.5
       ..style = PaintingStyle.stroke;
-
     final arcLen = (2 * math.pi) / segments;
     for (int i = 0; i < segments; i++) {
       canvas.drawArc(

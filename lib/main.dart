@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'providers/kavach_providers.dart';
 import 'services/ai_service.dart';
 import 'services/contact_service.dart';
 import 'services/notification_service.dart';
@@ -8,44 +11,73 @@ import 'screens/home_screen.dart';
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Step 1: Request all permissions
-  await PermissionService.requestAllPermissions();
+  // Step 1: Request all permissions (with error handling)
+  try {
+    await PermissionService.requestAllPermissions();
+  } catch (e) {
+    debugPrint('[Main] Permission request failed: $e');
+  }
 
-  // Step 2: Initialize notifications
-  await NotificationService().init();
+  // Step 2: Initialize notifications (with error handling)
+  try {
+    await NotificationService().init();
+  } catch (e) {
+    debugPrint('[Main] Notification init failed: $e');
+  }
 
-  // Step 3: Load AI models
+  // Step 3: Load AI models (with error handling)
   final aiService = AIService();
-  await aiService.initModels();
+  try {
+    await aiService.initModels();
+  } catch (e) {
+    debugPrint('[Main] AI model init failed: $e');
+  }
 
-  // Step 4: Load saved contacts
+  // Step 4: Load saved contacts (with error handling)
   final contactService = ContactService();
-  await contactService.loadContacts();
+  try {
+    await contactService.loadContacts();
+  } catch (e) {
+    debugPrint('[Main] Contact load failed: $e');
+  }
 
-  runApp(MyApp(aiService: aiService, contactService: contactService));
+  runApp(
+    ProviderScope(
+      overrides: [
+        aiServiceProvider.overrideWithValue(aiService),
+        contactServiceProvider.overrideWithValue(contactService),
+      ],
+      child: const KavachApp(),
+    ),
+  );
 }
 
-class MyApp extends StatelessWidget {
-  final AIService aiService;
-  final ContactService contactService;
-
-  const MyApp({
-    super.key,
-    required this.aiService,
-    required this.contactService,
-  });
+class KavachApp extends ConsumerWidget {
+  const KavachApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final aiService = ref.watch(aiServiceProvider);
+    final contactService = ref.watch(contactServiceProvider);
+
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Kavach — AI SOS Protection',
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFB71C1C),
+          seedColor: const Color(0xFFFF6B2B),
+          brightness: Brightness.light,
+        ),
+        useMaterial3: true,
+        fontFamily: 'Roboto',
+      ),
+      darkTheme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: const Color(0xFFFF6B2B),
           brightness: Brightness.dark,
         ),
         useMaterial3: true,
+        fontFamily: 'Roboto',
       ),
       home: HomeScreen(
         aiService: aiService,
