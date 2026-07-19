@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import 'config/app_config.dart';
 import 'providers/kavach_providers.dart';
 import 'services/ai_service.dart';
 import 'services/contact_service.dart';
@@ -10,6 +11,19 @@ import 'screens/home_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Step 0: Validate configuration
+  try {
+    if (!AppConfig.isConfigured) {
+      debugPrint('[Main] ⚠️ ${AppConfig.configurationStatus}');
+      debugPrint('[Main] Please configure API keys in lib/config/app_config.dart');
+      debugPrint('[Main] Copy app_config.example.dart to app_config.dart and update keys');
+    } else {
+      debugPrint('[Main] ✅ ${AppConfig.configurationStatus}');
+    }
+  } catch (e) {
+    debugPrint('[Main] Configuration check failed: $e');
+  }
 
   // Step 1: Request all permissions (with error handling)
   try {

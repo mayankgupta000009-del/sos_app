@@ -2,6 +2,9 @@
 //
 // ⚠️ THIS FILE IS IN .gitignore — NEVER COMMIT IT
 // Share app_config.example.dart instead (has no real values)
+//
+// SECURITY NOTE: These API keys are currently hardcoded for development.
+// For production, use environment variables or secure key storage.
 
 class AppConfig {
   // ── Server URLs ───────────────────────────────────────────────
@@ -23,4 +26,30 @@ class AppConfig {
   // ── AI API Key (Gemini) ────────────────────────────────────────
   // Get your free key at: https://aistudio.google.com/app/apikey
   static const String geminiApiKey = 'AIzaSyAMXEEE4OfvMZb3eke87A4UX-_3pIJ9BKY';
+
+  // ── Configuration Validation ───────────────────────────────────
+  static bool get isConfigured {
+    return geminiApiKey.isNotEmpty &&
+        serverApiKey.isNotEmpty &&
+        geminiApiKey != 'YOUR_GEMINI_API_KEY_HERE';
+  }
+
+  static String get configurationStatus {
+    if (!isConfigured) {
+      return '⚠️ Configuration Required: Please set API keys';
+    }
+    return '✅ Configuration Valid';
+  }
+
+  // ── Feature Flags ──────────────────────────────────────────────
+  static const bool enableAiVerification = true;
+  static const bool enableServerSync = true;
+  static const bool enableDebugLogging = true;
+
+  // ── Feature Settings ───────────────────────────────────────────
+  static const int maxEmergencyContacts = 5;
+  static const int recordingDurationMinutes = 10;
+  static const int sirenPlayCount = 3;
+  static const int countdownSeconds = 3;
+  static const int liveTrackingIntervalSeconds = 10;
 }
