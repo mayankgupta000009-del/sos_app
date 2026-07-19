@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'config/app_config.dart';
+import 'config/kavach_theme.dart';
 import 'providers/kavach_providers.dart';
 import 'services/ai_service.dart';
 import 'services/contact_service.dart';
 import 'services/notification_service.dart';
 import 'services/permission_service.dart';
 import 'screens/home_screen.dart';
+import 'screens/splash_screen.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -66,36 +68,46 @@ void main() async {
   );
 }
 
-class KavachApp extends ConsumerWidget {
+class KavachApp extends ConsumerStatefulWidget {
   const KavachApp({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<KavachApp> createState() => _KavachAppState();
+}
+
+class _KavachAppState extends ConsumerState<KavachApp> {
+  bool _showSplash = true;
+
+  @override
+  Widget build(BuildContext context) {
     final aiService = ref.watch(aiServiceProvider);
     final contactService = ref.watch(contactServiceProvider);
 
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       title: 'Kavach — AI SOS Protection',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFF6B2B),
-          brightness: Brightness.light,
+      theme: KavachTheme.lightTheme,
+      darkTheme: KavachTheme.darkTheme,
+      home: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 800),
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: child,
         ),
-        useMaterial3: true,
-        fontFamily: 'Roboto',
-      ),
-      darkTheme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFFFF6B2B),
-          brightness: Brightness.dark,
-        ),
-        useMaterial3: true,
-        fontFamily: 'Roboto',
-      ),
-      home: HomeScreen(
-        aiService: aiService,
-        contactService: contactService,
+        child: _showSplash
+            ? SplashScreen(
+                key: const ValueKey('splash'),
+                onComplete: () {
+                  if (mounted) {
+                    setState(() => _showSplash = false);
+                  }
+                },
+              )
+            : HomeScreen(
+                key: const ValueKey('home'),
+                aiService: aiService,
+                contactService: contactService,
+              ),
       ),
     );
   }
