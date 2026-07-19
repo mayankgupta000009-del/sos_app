@@ -53,3 +53,7 @@ lib/config/app_config.dart
 *.key
 *.pem
 secrets/
+.env.*
+*.env
+credentials.json
+.credentials
