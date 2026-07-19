@@ -8,10 +8,16 @@ import '../services/ai_service.dart';
 import '../services/contact_service.dart';
 import '../services/kavach_listener.dart';
 import '../services/recording_service.dart';
+import '../services/settings_service.dart';
 import '../services/siren_service.dart';
+import '../services/sos_history_service.dart';
 import '../services/sos_service.dart';
 import '../widgets/countdown_dialog.dart';
 import 'contacts_screen.dart';
+import 'fake_call_screen.dart';
+import 'safety_tips_screen.dart';
+import 'settings_screen.dart';
+import 'sos_history_screen.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // HomeScreen — ALIGNED VERSION
@@ -29,11 +35,15 @@ import 'contacts_screen.dart';
 class HomeScreen extends ConsumerStatefulWidget {
   final AIService aiService;
   final ContactService contactService;
+  final SettingsService? settingsService;
+  final SOSHistoryService? historyService;
 
   const HomeScreen({
     super.key,
     required this.aiService,
     required this.contactService,
+    this.settingsService,
+    this.historyService,
   });
 
   @override
@@ -410,6 +420,27 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ],
           ),
           const Spacer(),
+          // Menu button
+          GestureDetector(
+            onTap: _showMenuBottomSheet,
+            child: Container(
+              width: 38,
+              height: 38,
+              margin: const EdgeInsets.only(right: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35), width: 1),
+              ),
+              child: const Icon(
+                Icons.grid_view_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+            ),
+          ),
+          // Contacts button
           GestureDetector(
             onTap: () async {
               await Navigator.push(
@@ -443,6 +474,221 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  // ════════════════════════════════════════════════════════════════
+  // MENU BOTTOM SHEET — Quick access to features
+  // ════════════════════════════════════════════════════════════════
+
+  void _showMenuBottomSheet() {
+    HapticFeedback.lightImpact();
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: _card,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Handle
+            Center(
+              child: Container(
+                width: 40,
+                height: 4,
+                margin: const EdgeInsets.only(bottom: 20),
+                decoration: BoxDecoration(
+                  color: _divider,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ),
+            const Text(
+              'MENU',
+              style: TextStyle(
+                color: _ink,
+                fontSize: 14,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 2,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Access all features',
+              style: TextStyle(color: _slate, fontSize: 12),
+            ),
+            const SizedBox(height: 20),
+            
+            _menuTile(
+              icon: Icons.people_rounded,
+              color: _saffron,
+              title: 'Emergency Contacts',
+              subtitle: '${widget.contactService.contacts.length}/5 contacts',
+              onTap: () async {
+                Navigator.pop(ctx);
+                await Navigator.push(
+                  context,
+                  _pageRoute(
+                      ContactsScreen(contactService: widget.contactService)),
+                );
+                if (mounted) setState(() {});
+              },
+            ),
+            _menuTile(
+              icon: Icons.history_rounded,
+              color: Colors.blue,
+              title: 'SOS History',
+              subtitle: 'Past emergency events',
+              onTap: () {
+                Navigator.pop(ctx);
+                if (widget.historyService != null) {
+                  Navigator.push(
+                    context,
+                    _pageRoute(SOSHistoryScreen(
+                        historyService: widget.historyService!)),
+                  );
+                }
+              },
+            ),
+            _menuTile(
+              icon: Icons.phone_in_talk_rounded,
+              color: _mint,
+              title: 'Fake Call',
+              subtitle: 'Escape difficult situations',
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  _pageRoute(const FakeCallScreen()),
+                );
+              },
+            ),
+            _menuTile(
+              icon: Icons.tips_and_updates_rounded,
+              color: Colors.purple,
+              title: 'Safety Tips',
+              subtitle: 'Stay safe, stay informed',
+              onTap: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  _pageRoute(const SafetyTipsScreen()),
+                );
+              },
+            ),
+            _menuTile(
+              icon: Icons.settings_rounded,
+              color: _slate,
+              title: 'Settings',
+              subtitle: 'Customize your protection',
+              onTap: () {
+                Navigator.pop(ctx);
+                if (widget.settingsService != null) {
+                  Navigator.push(
+                    context,
+                    _pageRoute(SettingsScreen(
+                      settingsService: widget.settingsService!,
+                      onTestSOS: () {
+                        Navigator.pop(context);
+                        _triggerSOS();
+                      },
+                      onOpenHistory: widget.historyService != null
+                          ? () {
+                              Navigator.push(
+                                context,
+                                _pageRoute(SOSHistoryScreen(
+                                    historyService: widget.historyService!)),
+                              );
+                            }
+                          : null,
+                      onOpenSafetyTips: () {
+                        Navigator.push(
+                          context,
+                          _pageRoute(const SafetyTipsScreen()),
+                        );
+                      },
+                      onOpenFakeCall: () {
+                        Navigator.push(
+                          context,
+                          _pageRoute(const FakeCallScreen()),
+                        );
+                      },
+                    )),
+                  );
+                }
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _menuTile({
+    required IconData icon,
+    required Color color,
+    required String title,
+    required String subtitle,
+    required VoidCallback onTap,
+  }) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          HapticFeedback.lightImpact();
+          onTap();
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(icon, color: color, size: 22),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: _ink,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: _slate,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                color: color,
+                size: 24,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

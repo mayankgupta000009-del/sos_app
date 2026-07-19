@@ -8,7 +8,10 @@ import 'services/ai_service.dart';
 import 'services/contact_service.dart';
 import 'services/notification_service.dart';
 import 'services/permission_service.dart';
+import 'services/settings_service.dart';
+import 'services/sos_history_service.dart';
 import 'screens/home_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/splash_screen.dart';
 
 void main() async {
@@ -18,8 +21,10 @@ void main() async {
   try {
     if (!AppConfig.isConfigured) {
       debugPrint('[Main] ⚠️ ${AppConfig.configurationStatus}');
-      debugPrint('[Main] Please configure API keys in lib/config/app_config.dart');
-      debugPrint('[Main] Copy app_config.example.dart to app_config.dart and update keys');
+      debugPrint(
+          '[Main] Please configure API keys in lib/config/app_config.dart');
+      debugPrint(
+          '[Main] Copy app_config.example.dart to app_config.dart and update keys');
     } else {
       debugPrint('[Main] ✅ ${AppConfig.configurationStatus}');
     }
@@ -57,19 +62,45 @@ void main() async {
     debugPrint('[Main] Contact load failed: $e');
   }
 
+  // Step 5: Load user settings (NEW)
+  final settingsService = SettingsService();
+  try {
+    await settingsService.loadSettings();
+  } catch (e) {
+    debugPrint('[Main] Settings load failed: $e');
+  }
+
+  // Step 6: Load SOS history (NEW)
+  final historyService = SOSHistoryService();
+  try {
+    await historyService.loadHistory();
+  } catch (e) {
+    debugPrint('[Main] History load failed: $e');
+  }
+
   runApp(
     ProviderScope(
       overrides: [
         aiServiceProvider.overrideWithValue(aiService),
         contactServiceProvider.overrideWithValue(contactService),
       ],
-      child: const KavachApp(),
+      child: KavachApp(
+        settingsService: settingsService,
+        historyService: historyService,
+      ),
     ),
   );
 }
 
 class KavachApp extends ConsumerStatefulWidget {
-  const KavachApp({super.key});
+  final SettingsService settingsService;
+  final SOSHistoryService historyService;
+
+  const KavachApp({
+    super.key,
+    required this.settingsService,
+    required this.historyService,
+  });
 
   @override
   ConsumerState<KavachApp> createState() => _KavachAppState();
@@ -77,6 +108,51 @@ class KavachApp extends ConsumerStatefulWidget {
 
 class _KavachAppState extends ConsumerState<KavachApp> {
   bool _showSplash = true;
+  bool _showOnboarding = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkOnboarding();
+  }
+
+  void _checkOnboarding() {
+    // Show onboarding if user hasn't completed it
+    _showOnboarding = !widget.settingsService.settings.hasCompletedOnboarding;
+  }
+
+  Widget _currentScreen(AIService aiService, ContactService contactService) {
+    if (_showSplash) {
+      return SplashScreen(
+        key: const ValueKey('splash'),
+        onComplete: () {
+          if (mounted) {
+            setState(() => _showSplash = false);
+          }
+        },
+      );
+    }
+
+    if (_showOnboarding) {
+      return OnboardingScreen(
+        key: const ValueKey('onboarding'),
+        onComplete: () async {
+          await widget.settingsService.completeOnboarding();
+          if (mounted) {
+            setState(() => _showOnboarding = false);
+          }
+        },
+      );
+    }
+
+    return HomeScreen(
+      key: const ValueKey('home'),
+      aiService: aiService,
+      contactService: contactService,
+      settingsService: widget.settingsService,
+      historyService: widget.historyService,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -94,20 +170,7 @@ class _KavachAppState extends ConsumerState<KavachApp> {
           opacity: animation,
           child: child,
         ),
-        child: _showSplash
-            ? SplashScreen(
-                key: const ValueKey('splash'),
-                onComplete: () {
-                  if (mounted) {
-                    setState(() => _showSplash = false);
-                  }
-                },
-              )
-            : HomeScreen(
-                key: const ValueKey('home'),
-                aiService: aiService,
-                contactService: contactService,
-              ),
+        child: _currentScreen(aiService, contactService),
       ),
     );
   }
