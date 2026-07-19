@@ -142,7 +142,7 @@ class KavachTheme {
 
   static List<BoxShadow> get shadowSmall => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.04),
+          color: Colors.black.withValues(alpha: 0.04),
           blurRadius: 8,
           offset: const Offset(0, 2),
         ),
@@ -150,7 +150,7 @@ class KavachTheme {
 
   static List<BoxShadow> get shadowMedium => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.06),
+          color: Colors.black.withValues(alpha: 0.06),
           blurRadius: 16,
           offset: const Offset(0, 4),
         ),
@@ -158,7 +158,7 @@ class KavachTheme {
 
   static List<BoxShadow> get shadowLarge => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.08),
+          color: Colors.black.withValues(alpha: 0.08),
           blurRadius: 24,
           offset: const Offset(0, 8),
         ),
@@ -166,7 +166,7 @@ class KavachTheme {
 
   static List<BoxShadow> shadowColored(Color color, {double opacity = 0.3}) => [
         BoxShadow(
-          color: color.withOpacity(opacity),
+          color: color.withValues(alpha: opacity),
           blurRadius: 20,
           offset: const Offset(0, 8),
         ),

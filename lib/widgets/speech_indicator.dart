@@ -125,7 +125,7 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: widget.color.withOpacity(_glowAnimation.value * 0.3),
+                      color: widget.color.withValues(alpha: _glowAnimation.value * 0.3),
                       blurRadius: 12,
                       spreadRadius: 2,
                     ),
@@ -156,11 +156,11 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
                         begin: Alignment.bottomCenter,
                         end: Alignment.topCenter,
                         colors: [
-                          widget.color.withOpacity(
-                            widget.isListening ? 0.9 : 0.3,
+                          widget.color.withValues(
+                            alpha: widget.isListening ? 0.9 : 0.3,
                           ),
-                          widget.color.withOpacity(
-                            widget.isListening ? 0.6 : 0.2,
+                          widget.color.withValues(
+                            alpha: widget.isListening ? 0.6 : 0.2,
                           ),
                         ],
                       ),
@@ -168,7 +168,7 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
                       boxShadow: widget.isListening
                           ? [
                               BoxShadow(
-                                color: widget.color.withOpacity(0.4),
+                                color: widget.color.withValues(alpha: 0.4),
                                 blurRadius: 4,
                                 spreadRadius: 0.5,
                               ),
@@ -268,7 +268,7 @@ class _PulsingDotState extends State<PulsingDot>
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(
-                        color: widget.color.withOpacity(opacity),
+                        color: widget.color.withValues(alpha: opacity),
                         width: 2,
                       ),
                     ),
@@ -286,10 +286,10 @@ class _PulsingDotState extends State<PulsingDot>
                 height: widget.size,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: widget.color.withOpacity(_pulseAnim.value),
+                  color: widget.color.withValues(alpha: _pulseAnim.value),
                   boxShadow: [
                     BoxShadow(
-                      color: widget.color.withOpacity(_pulseAnim.value * 0.6),
+                      color: widget.color.withValues(alpha: _pulseAnim.value * 0.6),
                       blurRadius: 8 * _pulseAnim.value,
                       spreadRadius: 2 * _pulseAnim.value,
                     ),
@@ -407,7 +407,7 @@ class _CircularVisualizerPainter extends CustomPainter {
       );
 
       final paint = Paint()
-        ..color = color.withOpacity(0.6 + 0.4 * (barHeight / (radius * 0.5)))
+        ..color = color.withValues(alpha: 0.6 + 0.4 * (barHeight / (radius * 0.5)))
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round;
 

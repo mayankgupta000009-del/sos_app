@@ -149,7 +149,7 @@ class _CountdownDialogState extends State<CountdownDialog>
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.black.withOpacity(0.92),
+      color: Colors.black.withValues(alpha: 0.92),
       child: GestureDetector(
         onTap: () {
           HapticFeedback.lightImpact();
@@ -161,9 +161,9 @@ class _CountdownDialogState extends State<CountdownDialog>
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                Colors.black.withOpacity(0.85),
-                _getDynamicColor().withOpacity(0.15),
-                Colors.black.withOpacity(0.85),
+                Colors.black.withValues(alpha: 0.85),
+                _getDynamicColor().withValues(alpha: 0.15),
+                Colors.black.withValues(alpha: 0.85),
               ],
               stops: const [0.0, 0.5, 1.0],
             ),
@@ -232,7 +232,7 @@ class _CountdownDialogState extends State<CountdownDialog>
                           letterSpacing: 1.5,
                           shadows: [
                             Shadow(
-                              color: _getDynamicColor().withOpacity(0.5),
+                              color: _getDynamicColor().withValues(alpha: 0.5),
                               blurRadius: 20,
                             ),
                             const Shadow(
@@ -251,7 +251,7 @@ class _CountdownDialogState extends State<CountdownDialog>
                     Text(
                       'SOS $_currentSecond सेकंड में शुरू होगा',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.8),
+                        color: Colors.white.withValues(alpha: 0.8),
                         fontSize: 17,
                         fontWeight: FontWeight.w600,
                         letterSpacing: 0.5,
@@ -269,7 +269,7 @@ class _CountdownDialogState extends State<CountdownDialog>
                     Text(
                       'रद्द करने के लिए कहीं भी टैप करें',
                       style: TextStyle(
-                        color: Colors.white.withOpacity(0.5),
+                        color: Colors.white.withValues(alpha: 0.5),
                         fontSize: 13,
                         fontWeight: FontWeight.w500,
                       ),
@@ -306,7 +306,7 @@ class _CountdownDialogState extends State<CountdownDialog>
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: _getDynamicColor().withOpacity(opacity),
+                    color: _getDynamicColor().withValues(alpha: opacity),
                     width: 3,
                   ),
                 ),
@@ -320,9 +320,9 @@ class _CountdownDialogState extends State<CountdownDialog>
             height: 240,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: Colors.white.withOpacity(0.05),
+              color: Colors.white.withValues(alpha: 0.05),
               border: Border.all(
-                color: Colors.white.withOpacity(0.1),
+                color: Colors.white.withValues(alpha: 0.1),
                 width: 2,
               ),
             ),
@@ -349,7 +349,7 @@ class _CountdownDialogState extends State<CountdownDialog>
               shape: BoxShape.circle,
               gradient: RadialGradient(
                 colors: [
-                  _getDynamicColor().withOpacity(0.2),
+                  _getDynamicColor().withValues(alpha: 0.2),
                   Colors.transparent,
                 ],
                 stops: const [0.0, 1.0],
@@ -384,7 +384,7 @@ class _CountdownDialogState extends State<CountdownDialog>
                 letterSpacing: -4,
                 shadows: [
                   Shadow(
-                    color: _getDynamicColor().withOpacity(0.5),
+                    color: _getDynamicColor().withValues(alpha: 0.5),
                     blurRadius: 30,
                   ),
                   const Shadow(
@@ -407,18 +407,18 @@ class _CountdownDialogState extends State<CountdownDialog>
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: [
-            Colors.white.withOpacity(0.15),
-            Colors.white.withOpacity(0.08),
+            Colors.white.withValues(alpha: 0.15),
+            Colors.white.withValues(alpha: 0.08),
           ],
         ),
         borderRadius: BorderRadius.circular(50),
         border: Border.all(
-          color: Colors.white.withOpacity(0.4),
+          color: Colors.white.withValues(alpha: 0.4),
           width: 2,
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.3),
+            color: Colors.black.withValues(alpha: 0.3),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -429,14 +429,14 @@ class _CountdownDialogState extends State<CountdownDialog>
         children: [
           Icon(
             Icons.close_rounded,
-            color: Colors.white.withOpacity(0.95),
+            color: Colors.white.withValues(alpha: 0.95),
             size: 24,
           ),
           const SizedBox(width: 12),
           Text(
             'TAP ANYWHERE TO CANCEL',
             style: TextStyle(
-              color: Colors.white.withOpacity(0.95),
+              color: Colors.white.withValues(alpha: 0.95),
               fontSize: 14,
               fontWeight: FontWeight.w800,
               letterSpacing: 2.5,
@@ -478,7 +478,7 @@ class _GradientCircularProgressPainter extends CustomPainter {
       endAngle: -math.pi / 2 + (2 * math.pi * progress),
       colors: [
         color,
-        color.withOpacity(0.6),
+        color.withValues(alpha: 0.6),
         color,
       ],
       stops: const [0.0, 0.5, 1.0],
@@ -534,7 +534,7 @@ class _ParticlePainter extends CustomPainter {
       final opacity = (0.3 + 0.3 * math.sin(progress * 4 * math.pi + i)) * 
                      (isUrgent ? 1.0 : 0.3);
       
-      paint.color = color.withOpacity(opacity);
+      paint.color = color.withValues(alpha: opacity);
       canvas.drawCircle(Offset(x, y), 3, paint);
     }
   }

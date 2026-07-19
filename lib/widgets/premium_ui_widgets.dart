@@ -85,19 +85,19 @@ class _PremiumEmptyStateState extends State<PremiumEmptyState>
                         shape: BoxShape.circle,
                         gradient: RadialGradient(
                           colors: [
-                            widget.accentColor.withOpacity(0.15),
-                            widget.accentColor.withOpacity(0.05),
+                            widget.accentColor.withValues(alpha: 0.15),
+                            widget.accentColor.withValues(alpha: 0.05),
                           ],
                         ),
                         border: Border.all(
-                          color: widget.accentColor.withOpacity(0.2),
+                          color: widget.accentColor.withValues(alpha: 0.2),
                           width: 2,
                         ),
                       ),
                       child: Icon(
                         widget.icon,
                         size: 52,
-                        color: widget.accentColor.withOpacity(0.7),
+                        color: widget.accentColor.withValues(alpha: 0.7),
                       ),
                     ),
                   ),
@@ -147,13 +147,13 @@ class _PremiumEmptyStateState extends State<PremiumEmptyState>
           gradient: LinearGradient(
             colors: [
               widget.accentColor,
-              widget.accentColor.withOpacity(0.85),
+              widget.accentColor.withValues(alpha: 0.85),
             ],
           ),
           borderRadius: BorderRadius.circular(16),
           boxShadow: [
             BoxShadow(
-              color: widget.accentColor.withOpacity(0.4),
+              color: widget.accentColor.withValues(alpha: 0.4),
               blurRadius: 24,
               offset: const Offset(0, 8),
             ),
@@ -213,17 +213,17 @@ class PremiumStatusCard extends StatelessWidget {
             color: Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: color.withOpacity(0.2),
+              color: color.withValues(alpha: 0.2),
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: color.withOpacity(0.08),
+                color: color.withValues(alpha: 0.08),
                 blurRadius: 20,
                 offset: const Offset(0, 4),
               ),
               BoxShadow(
-                color: Colors.black.withOpacity(0.04),
+                color: Colors.black.withValues(alpha: 0.04),
                 blurRadius: 12,
                 offset: const Offset(0, 2),
               ),
@@ -236,7 +236,7 @@ class PremiumStatusCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: color.withOpacity(0.12),
+                  color: color.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(13),
                 ),
                 child: Icon(icon, color: color, size: 22),
@@ -331,7 +331,7 @@ class _PremiumCardState extends State<PremiumCard> {
           boxShadow: widget.boxShadow ??
               [
                 BoxShadow(
-                  color: Colors.black.withOpacity(_isPressed ? 0.02 : 0.06),
+                  color: Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.06),
                   blurRadius: _isPressed ? 8 : 16,
                   offset: Offset(0, _isPressed ? 2 : 4),
                 ),

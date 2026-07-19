@@ -110,13 +110,13 @@ class _KavachButtonState extends State<KavachButton>
                     color: (widget.isActive 
                             ? const Color(0xFFFF1744) 
                             : const Color(0xFFFF6B2B))
-                        .withOpacity(_isPressed ? 0.6 : 0.45),
+                        .withValues(alpha: _isPressed ? 0.6 : 0.45),
                     blurRadius: _isPressed ? 30 : 40,
                     spreadRadius: _isPressed ? 5 : 8,
                     offset: Offset(0, _isPressed ? 4 : 6),
                   ),
                   BoxShadow(
-                    color: Colors.black.withOpacity(_isPressed ? 0.25 : 0.2),
+                    color: Colors.black.withValues(alpha: _isPressed ? 0.25 : 0.2),
                     blurRadius: 20,
                     offset: const Offset(0, 10),
                   ),
@@ -139,11 +139,11 @@ class _KavachButtonState extends State<KavachButton>
           width: 62,
           height: 62,
           decoration: BoxDecoration(
-            color: Colors.white.withOpacity(0.18),
+            color: Colors.white.withValues(alpha: 0.18),
             shape: BoxShape.circle,
             boxShadow: [
               BoxShadow(
-                color: Colors.white.withOpacity(0.3),
+                color: Colors.white.withValues(alpha: 0.3),
                 blurRadius: 12,
                 spreadRadius: 2,
               ),
@@ -187,7 +187,7 @@ class _KavachButtonState extends State<KavachButton>
             widget.isActive ? 'रोकें' : 'कवच',
             key: ValueKey('${widget.isActive}_hindi'),
             style: TextStyle(
-              color: Colors.white.withOpacity(0.85),
+              color: Colors.white.withValues(alpha: 0.85),
               fontSize: 15,
               letterSpacing: 2.5,
               fontWeight: FontWeight.w600,

@@ -104,7 +104,7 @@ class _LoaderPainter extends CustomPainter {
       final dotOpacity = ((i / dotCount) + progress) % 1.0;
       
       final paint = Paint()
-        ..color = color.withOpacity(dotOpacity)
+        ..color = color.withValues(alpha: dotOpacity)
         ..style = PaintingStyle.fill;
 
       final dotCenter = Offset(
@@ -117,7 +117,7 @@ class _LoaderPainter extends CustomPainter {
 
     // Center shield icon area
     final centerPaint = Paint()
-      ..color = color.withOpacity(0.3)
+      ..color = color.withValues(alpha: 0.3)
       ..style = PaintingStyle.fill;
     canvas.drawCircle(center, 8, centerPaint);
   }
@@ -200,14 +200,14 @@ class _SuccessAnimationState extends State<SuccessAnimation>
               height: 100,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: Colors.green.withOpacity(0.15),
+                color: Colors.green.withValues(alpha: 0.15),
                 border: Border.all(
                   color: Colors.green,
                   width: 3 * _circleAnim.value,
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.green.withOpacity(0.3),
+                    color: Colors.green.withValues(alpha: 0.3),
                     blurRadius: 20,
                     spreadRadius: 5 * _circleAnim.value,
                   ),
@@ -321,7 +321,7 @@ class PremiumErrorDialog extends StatelessWidget {
           borderRadius: BorderRadius.circular(24),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.15),
+              color: Colors.black.withValues(alpha: 0.15),
               blurRadius: 30,
               offset: const Offset(0, 10),
             ),
@@ -344,7 +344,7 @@ class PremiumErrorDialog extends StatelessWidget {
                 ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.red.withOpacity(0.3),
+                    color: Colors.red.withValues(alpha: 0.3),
                     blurRadius: 20,
                     offset: const Offset(0, 8),
                   ),

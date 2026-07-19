@@ -171,7 +171,7 @@ class _SplashScreenState extends State<SplashScreen>
                           Text(
                             'कवच',
                             style: TextStyle(
-                              color: Colors.white.withOpacity(0.9),
+                              color: Colors.white.withValues(alpha: 0.9),
                               fontSize: 22,
                               fontWeight: FontWeight.w500,
                               letterSpacing: 3,
@@ -184,17 +184,17 @@ class _SplashScreenState extends State<SplashScreen>
                               vertical: 6,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.2),
+                              color: Colors.white.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: Colors.white.withOpacity(0.3),
+                                color: Colors.white.withValues(alpha: 0.3),
                                 width: 1,
                               ),
                             ),
                             child: Text(
                               'AI SOS PROTECTION',
                               style: TextStyle(
-                                color: Colors.white.withOpacity(0.95),
+                                color: Colors.white.withValues(alpha: 0.95),
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 2.5,
@@ -225,7 +225,7 @@ class _SplashScreenState extends State<SplashScreen>
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(2),
                           child: LinearProgressIndicator(
-                            backgroundColor: Colors.white.withOpacity(0.2),
+                            backgroundColor: Colors.white.withValues(alpha: 0.2),
                             valueColor: const AlwaysStoppedAnimation(
                               Colors.white,
                             ),
@@ -237,7 +237,7 @@ class _SplashScreenState extends State<SplashScreen>
                       Text(
                         'Initializing your safety...',
                         style: TextStyle(
-                          color: Colors.white.withOpacity(0.7),
+                          color: Colors.white.withValues(alpha: 0.7),
                           fontSize: 13,
                           fontWeight: FontWeight.w500,
                           letterSpacing: 1,
@@ -263,17 +263,17 @@ class _SplashScreenState extends State<SplashScreen>
         gradient: RadialGradient(
           colors: [
             Colors.white,
-            Colors.white.withOpacity(0.9),
+            Colors.white.withValues(alpha: 0.9),
           ],
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.white.withOpacity(0.4),
+            color: Colors.white.withValues(alpha: 0.4),
             blurRadius: 40,
             spreadRadius: 10,
           ),
           BoxShadow(
-            color: Colors.black.withOpacity(0.2),
+            color: Colors.black.withValues(alpha: 0.2),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -309,7 +309,7 @@ class _SplashParticlePainter extends CustomPainter {
       final radius = 2 + 2 * math.sin(progress * 2 * math.pi + i * 0.5);
       
       final paint = Paint()
-        ..color = Colors.white.withOpacity(opacity)
+        ..color = Colors.white.withValues(alpha: opacity)
         ..style = PaintingStyle.fill;
       
       canvas.drawCircle(Offset(x, y), radius, paint);
