@@ -13,6 +13,7 @@ import '../services/siren_service.dart';
 import '../services/sos_history_service.dart';
 import '../services/sos_service.dart';
 import '../widgets/countdown_dialog.dart';
+import '../widgets/premium_widgets.dart';
 import 'contacts_screen.dart';
 import 'fake_call_screen.dart';
 import 'safety_tips_screen.dart';
@@ -136,6 +137,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
       onCountdownCancel: () {
         if (!mounted) return;
         ref.read(kavachProvider.notifier).cancelCountdown();
+      },
+      onNetworkWarning: () {
+        if (!mounted) return;
+        PremiumSnackBar.showWarning(
+          context,
+          'No internet connection — voice detection needs network access to work. Check your connection.',
+        );
       },
     );
 
@@ -487,144 +495,155 @@ class _HomeScreenState extends ConsumerState<HomeScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.transparent,
+      isScrollControlled: true,
       builder: (ctx) => Container(
         decoration: const BoxDecoration(
           color: _card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
         ),
-        padding: const EdgeInsets.fromLTRB(24, 12, 24, 32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Handle
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                margin: const EdgeInsets.only(bottom: 20),
-                decoration: BoxDecoration(
-                  color: _divider,
-                  borderRadius: BorderRadius.circular(2),
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+        ),
+        child: SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(
+            24,
+            12,
+            24,
+            32 + MediaQuery.of(ctx).padding.bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Handle
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  margin: const EdgeInsets.only(bottom: 20),
+                  decoration: BoxDecoration(
+                    color: _divider,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
                 ),
               ),
-            ),
-            const Text(
-              'MENU',
-              style: TextStyle(
-                color: _ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w900,
-                letterSpacing: 2,
+              const Text(
+                'MENU',
+                style: TextStyle(
+                  color: _ink,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 2,
+                ),
               ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'Access all features',
-              style: TextStyle(color: _slate, fontSize: 12),
-            ),
-            const SizedBox(height: 20),
+              const SizedBox(height: 4),
+              const Text(
+                'Access all features',
+                style: TextStyle(color: _slate, fontSize: 12),
+              ),
+              const SizedBox(height: 20),
 
-            _menuTile(
-              icon: Icons.people_rounded,
-              color: _saffron,
-              title: 'Emergency Contacts',
-              subtitle: '${widget.contactService.contacts.length}/5 contacts',
-              onTap: () async {
-                Navigator.pop(ctx);
-                await Navigator.push(
-                  context,
-                  _pageRoute(
-                      ContactsScreen(contactService: widget.contactService)),
-                );
-                if (mounted) setState(() {});
-              },
-            ),
-            _menuTile(
-              icon: Icons.history_rounded,
-              color: Colors.blue,
-              title: 'SOS History',
-              subtitle: 'Past emergency events',
-              onTap: () {
-                Navigator.pop(ctx);
-                if (widget.historyService != null) {
+              _menuTile(
+                icon: Icons.people_rounded,
+                color: _saffron,
+                title: 'Emergency Contacts',
+                subtitle: '${widget.contactService.contacts.length}/5 contacts',
+                onTap: () async {
+                  Navigator.pop(ctx);
+                  await Navigator.push(
+                    context,
+                    _pageRoute(
+                        ContactsScreen(contactService: widget.contactService)),
+                  );
+                  if (mounted) setState(() {});
+                },
+              ),
+              _menuTile(
+                icon: Icons.history_rounded,
+                color: Colors.blue,
+                title: 'SOS History',
+                subtitle: 'Past emergency events',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (widget.historyService != null) {
+                    Navigator.push(
+                      context,
+                      _pageRoute(SOSHistoryScreen(
+                          historyService: widget.historyService!)),
+                    );
+                  }
+                },
+              ),
+              _menuTile(
+                icon: Icons.phone_in_talk_rounded,
+                color: _mint,
+                title: 'Fake Call',
+                subtitle: 'Escape difficult situations',
+                onTap: () {
+                  Navigator.pop(ctx);
                   Navigator.push(
                     context,
-                    _pageRoute(SOSHistoryScreen(
-                        historyService: widget.historyService!)),
+                    _pageRoute(const FakeCallScreen()),
                   );
-                }
-              },
-            ),
-            _menuTile(
-              icon: Icons.phone_in_talk_rounded,
-              color: _mint,
-              title: 'Fake Call',
-              subtitle: 'Escape difficult situations',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  _pageRoute(const FakeCallScreen()),
-                );
-              },
-            ),
-            _menuTile(
-              icon: Icons.tips_and_updates_rounded,
-              color: Colors.purple,
-              title: 'Safety Tips',
-              subtitle: 'Stay safe, stay informed',
-              onTap: () {
-                Navigator.pop(ctx);
-                Navigator.push(
-                  context,
-                  _pageRoute(const SafetyTipsScreen()),
-                );
-              },
-            ),
-            _menuTile(
-              icon: Icons.settings_rounded,
-              color: _slate,
-              title: 'Settings',
-              subtitle: 'Customize your protection',
-              onTap: () {
-                Navigator.pop(ctx);
-                if (widget.settingsService != null) {
+                },
+              ),
+              _menuTile(
+                icon: Icons.tips_and_updates_rounded,
+                color: Colors.purple,
+                title: 'Safety Tips',
+                subtitle: 'Stay safe, stay informed',
+                onTap: () {
+                  Navigator.pop(ctx);
                   Navigator.push(
                     context,
-                    _pageRoute(SettingsScreen(
-                      settingsService: widget.settingsService!,
-                      onTestSOS: () {
-                        Navigator.pop(context);
-                        _triggerSOS();
-                      },
-                      onOpenHistory: widget.historyService != null
-                          ? () {
-                              Navigator.push(
-                                context,
-                                _pageRoute(SOSHistoryScreen(
-                                    historyService: widget.historyService!)),
-                              );
-                            }
-                          : null,
-                      onOpenSafetyTips: () {
-                        Navigator.push(
-                          context,
-                          _pageRoute(const SafetyTipsScreen()),
-                        );
-                      },
-                      onOpenFakeCall: () {
-                        Navigator.push(
-                          context,
-                          _pageRoute(const FakeCallScreen()),
-                        );
-                      },
-                    )),
+                    _pageRoute(const SafetyTipsScreen()),
                   );
-                }
-              },
-            ),
-          ],
+                },
+              ),
+              _menuTile(
+                icon: Icons.settings_rounded,
+                color: _slate,
+                title: 'Settings',
+                subtitle: 'Customize your protection',
+                onTap: () {
+                  Navigator.pop(ctx);
+                  if (widget.settingsService != null) {
+                    Navigator.push(
+                      context,
+                      _pageRoute(SettingsScreen(
+                        settingsService: widget.settingsService!,
+                        onTestSOS: () {
+                          Navigator.pop(context);
+                          _triggerSOS();
+                        },
+                        onOpenHistory: widget.historyService != null
+                            ? () {
+                                Navigator.push(
+                                  context,
+                                  _pageRoute(SOSHistoryScreen(
+                                      historyService: widget.historyService!)),
+                                );
+                              }
+                            : null,
+                        onOpenSafetyTips: () {
+                          Navigator.push(
+                            context,
+                            _pageRoute(const SafetyTipsScreen()),
+                          );
+                        },
+                        onOpenFakeCall: () {
+                          Navigator.push(
+                            context,
+                            _pageRoute(const FakeCallScreen()),
+                          );
+                        },
+                      )),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );

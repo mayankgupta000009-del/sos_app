@@ -2,19 +2,22 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'kavach_service_contracts.dart';
+
 /// RecordingService — Audio recording via native MethodChannel
 ///
 /// ✅ FIXED: startRecording now works from Flutter side (manual SOS)
 /// ✅ Works for both keyword-triggered and manual SOS
 /// ✅ Native KavachService handles the actual MediaRecorder
 
-class RecordingService {
+class RecordingService implements RecordingStarter {
   static const _channel = MethodChannel('com.example.mobile_app/recorder');
 
   bool _isRecording = false;
   String? _currentFilePath;
 
   /// Start recording — works from Flutter side now
+  @override
   Future<void> startRecording({Function(String path)? onSaved}) async {
     if (_isRecording) {
       debugPrint("[Recording] Already recording");

@@ -53,6 +53,9 @@ dependencies:
   # ── Icons ─────────────────────────────────────────────
   cupertino_icons: ^1.0.2
 
+  # ── UUID session IDs (matches server.js session validation) ──
+  uuid: ^4.5.1
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -63,4 +66,3 @@ flutter:
   assets:
     - assets/models/
     - assets/sounds/siren.mp3
-    

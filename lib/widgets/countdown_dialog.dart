@@ -473,9 +473,19 @@ class _GradientCircularProgressPainter extends CustomPainter {
     
     final rect = Rect.fromCircle(center: center, radius: radius);
     
+    // FIX: SweepGradient requires endAngle to be strictly greater than
+    // startAngle. At the very first paint frame, `progress` can be
+    // exactly 0.0 (before the countdown animation has advanced at
+    // all), which makes endAngle == startAngle — a degenerate
+    // zero-width sweep that Skia's underlying Gradient.sweep()
+    // rejects with an assertion failure, crashing this CustomPaint.
+    // Clamping to a tiny minimum keeps the sweep imperceptibly thin
+    // instead of zero, which is visually identical but never invalid.
+    final safeProgress = progress <= 0.0 ? 0.0001 : progress;
+
     final gradient = SweepGradient(
       startAngle: -math.pi / 2,
-      endAngle: -math.pi / 2 + (2 * math.pi * progress),
+      endAngle: -math.pi / 2 + (2 * math.pi * safeProgress),
       colors: [
         color,
         color.withValues(alpha: 0.6),
@@ -521,7 +531,7 @@ class _ParticlePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     if (!isUrgent) return;
 
-    final particleCount = 20;
+    const particleCount = 20;
     final paint = Paint()..style = PaintingStyle.fill;
 
     for (int i = 0; i < particleCount; i++) {

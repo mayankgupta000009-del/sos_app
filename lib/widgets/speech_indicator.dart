@@ -41,7 +41,7 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
   @override
   void initState() {
     super.initState();
-    
+
     // Individual bar animations with staggered timing
     _controllers = List.generate(_barCount, (i) {
       return AnimationController(
@@ -53,7 +53,7 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
     _animations = _controllers.asMap().entries.map((entry) {
       final i = entry.key;
       final ctrl = entry.value;
-      
+
       // Create varied animation curves for natural feel
       final minHeight = 0.2 + (i % 3) * 0.05;
       return Tween<double>(begin: minHeight, end: 1.0).animate(
@@ -125,7 +125,8 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: [
                     BoxShadow(
-                      color: widget.color.withValues(alpha: _glowAnimation.value * 0.3),
+                      color: widget.color
+                          .withValues(alpha: _glowAnimation.value * 0.3),
                       blurRadius: 12,
                       spreadRadius: 2,
                     ),
@@ -139,11 +140,10 @@ class _SpeechIndicatorState extends State<SpeechIndicator>
               return AnimatedBuilder(
                 animation: _animations[i],
                 builder: (_, __) {
-                  final heightMultiplier = widget.isListening
-                      ? _animations[i].value
-                      : 0.25;
+                  final heightMultiplier =
+                      widget.isListening ? _animations[i].value : 0.25;
                   final height = widget.maxHeight * heightMultiplier;
-                  
+
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 200),
                     margin: EdgeInsets.symmetric(
@@ -203,8 +203,7 @@ class PulsingDot extends StatefulWidget {
   State<PulsingDot> createState() => _PulsingDotState();
 }
 
-class _PulsingDotState extends State<PulsingDot>
-    with TickerProviderStateMixin {
+class _PulsingDotState extends State<PulsingDot> with TickerProviderStateMixin {
   late AnimationController _pulseCtrl;
   late AnimationController _rippleCtrl;
   late Animation<double> _pulseAnim;
@@ -213,12 +212,12 @@ class _PulsingDotState extends State<PulsingDot>
   @override
   void initState() {
     super.initState();
-    
+
     _pulseCtrl = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1400),
     )..repeat(reverse: true);
-    
+
     _pulseAnim = Tween<double>(begin: 0.5, end: 1.0).animate(
       CurvedAnimation(parent: _pulseCtrl, curve: Curves.easeInOut),
     );
@@ -228,7 +227,7 @@ class _PulsingDotState extends State<PulsingDot>
         vsync: this,
         duration: const Duration(milliseconds: 2000),
       )..repeat();
-      
+
       _rippleAnim = Tween<double>(begin: 0.0, end: 1.0).animate(
         CurvedAnimation(parent: _rippleCtrl, curve: Curves.easeOut),
       );
@@ -259,7 +258,7 @@ class _PulsingDotState extends State<PulsingDot>
               builder: (_, __) {
                 final opacity = (1 - _rippleAnim.value) * 0.4;
                 final scale = 1 + (_rippleAnim.value * 1.5);
-                
+
                 return Transform.scale(
                   scale: scale,
                   child: Container(
@@ -276,7 +275,7 @@ class _PulsingDotState extends State<PulsingDot>
                 );
               },
             ),
-          
+
           // Pulsing dot
           AnimatedBuilder(
             animation: _pulseAnim,
@@ -289,7 +288,8 @@ class _PulsingDotState extends State<PulsingDot>
                   color: widget.color.withValues(alpha: _pulseAnim.value),
                   boxShadow: [
                     BoxShadow(
-                      color: widget.color.withValues(alpha: _pulseAnim.value * 0.6),
+                      color: widget.color
+                          .withValues(alpha: _pulseAnim.value * 0.6),
                       blurRadius: 8 * _pulseAnim.value,
                       spreadRadius: 2 * _pulseAnim.value,
                     ),
@@ -387,27 +387,29 @@ class _CircularVisualizerPainter extends CustomPainter {
 
     final center = Offset(size.width / 2, size.height / 2);
     final radius = size.width / 2;
-    final barCount = 32;
+    const barCount = 32;
 
     for (int i = 0; i < barCount; i++) {
       final angle = (2 * math.pi * i / barCount) + (progress * 2 * math.pi);
-      final barHeight = radius * (0.2 + 0.3 * math.sin(angle * 3 + progress * 6));
-      
+      final barHeight =
+          radius * (0.2 + 0.3 * math.sin(angle * 3 + progress * 6));
+
       final startRadius = radius * 0.7;
       final endRadius = startRadius + barHeight;
-      
+
       final start = Offset(
         center.dx + startRadius * math.cos(angle),
         center.dy + startRadius * math.sin(angle),
       );
-      
+
       final end = Offset(
         center.dx + endRadius * math.cos(angle),
         center.dy + endRadius * math.sin(angle),
       );
 
       final paint = Paint()
-        ..color = color.withValues(alpha: 0.6 + 0.4 * (barHeight / (radius * 0.5)))
+        ..color =
+            color.withValues(alpha: 0.6 + 0.4 * (barHeight / (radius * 0.5)))
         ..strokeWidth = 3
         ..strokeCap = StrokeCap.round;
 

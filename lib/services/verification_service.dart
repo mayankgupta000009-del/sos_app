@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'kavach_service_contracts.dart';
 import '../config/app_config.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -57,7 +58,7 @@ class VerificationResult {
       'reason=$reason)';
 }
 
-class VerificationService {
+class VerificationService implements DistressVerifier {
   static const String _geminiEndpoint =
       'https://generativelanguage.googleapis.com/v1beta/models/'
       'gemini-2.0-flash:generateContent';
@@ -72,10 +73,11 @@ class VerificationService {
   // Gemini analyses word pattern + repetition to judge distress.
   // ════════════════════════════════════════════════════════════════
 
+  @override
   Future<VerificationResult> analyseKeyword(String keyword) async {
     debugPrint('[Verify] Text verification for: "$keyword"');
 
-    final apiKey = AppConfig.geminiApiKey;
+    const apiKey = AppConfig.geminiApiKey;
     if (apiKey.isEmpty || apiKey == 'YOUR_GEMINI_API_KEY') {
       debugPrint('[Verify] No Gemini API key — skipping, safety-first');
       return VerificationResult.error;
@@ -113,7 +115,7 @@ class VerificationService {
   Future<VerificationResult> analyseAudio(String audioFilePath) async {
     debugPrint('[Verify] Audio verification: $audioFilePath');
 
-    final apiKey = AppConfig.geminiApiKey;
+    const apiKey = AppConfig.geminiApiKey;
     if (apiKey.isEmpty || apiKey == 'YOUR_GEMINI_API_KEY') {
       return VerificationResult.error;
     }

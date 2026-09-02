@@ -8,7 +8,11 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:uuid/uuid.dart';
+
 import 'contact_service.dart';
+import 'device_auth_service.dart';
+import 'kavach_service_contracts.dart';
 import '../config/app_config.dart';
 
 // ═══════════════════════════════════════════════════════════════════
@@ -42,11 +46,14 @@ class SOSResult {
   });
 }
 
-class SOSService {
+class SOSService implements SOSSender {
   String get _serverUrl => AppConfig.serverUrl;
   String get _locationUrl => AppConfig.locationUrl;
 
   static const _smsChannel = MethodChannel('com.example.mobile_app/sms');
+  static const _uuid = Uuid();
+
+  final DeviceAuthService _deviceAuth = DeviceAuthService();
 
   bool _isSending = false;
   Timer? _locationTimer;
@@ -62,6 +69,7 @@ class SOSService {
   //   4. Start live GPS tracking every 10s  ← background
   // ════════════════════════════════════════════════════════════════
 
+  @override
   Future<SOSResult> sendSOS(ContactService contactService) async {
     if (_isSending) {
       return SOSResult(success: false, message: 'SOS already in progress');
@@ -91,7 +99,7 @@ class SOSService {
           : 'Location unavailable';
 
       final timestamp = DateTime.now();
-      _activeSessionId = 'SOS_${timestamp.millisecondsSinceEpoch}';
+      _activeSessionId = _uuid.v4();
 
       debugPrint('[SOS] Location: $lat, $lng');
       debugPrint('[SOS] Device: $deviceName | IP: $deviceIP');
@@ -162,6 +170,12 @@ class SOSService {
           final lng = position?.longitude;
           if (lat == null || lng == null) return;
 
+          final token = await _deviceAuth.ensureToken();
+          if (token == null) {
+            debugPrint('[SOS] ⚠️ No device token yet — skipping this location update');
+            return;
+          }
+
           final mapsLink = 'https://maps.google.com/?q=$lat,$lng';
           debugPrint('[SOS] 📍 Live: $lat, $lng');
 
@@ -170,7 +184,7 @@ class SOSService {
                 Uri.parse(_locationUrl),
                 headers: {
                   'Content-Type': 'application/json',
-                  'x-api-key': AppConfig.serverApiKey,
+                  'x-device-token': token,
                 },
                 body: jsonEncode({
                   'session_id': _activeSessionId,
@@ -409,12 +423,18 @@ class SOSService {
     required String sessionId,
   }) async {
     try {
+      final token = await _deviceAuth.ensureToken();
+      if (token == null) {
+        debugPrint('[SOS] ⚠️ No device token available — server ping skipped');
+        return false;
+      }
+
       final response = await http
           .post(
             Uri.parse(_serverUrl),
             headers: {
               'Content-Type': 'application/json',
-              'x-api-key': AppConfig.serverApiKey,
+              'x-device-token': token,
             },
             body: jsonEncode({
               'event': 'SOS_TRIGGERED',

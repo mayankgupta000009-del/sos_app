@@ -27,7 +27,6 @@ import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.telephony.SmsManager
-import android.app.KeyguardManager
 import android.util.Log
 import android.view.WindowManager
 import androidx.core.app.NotificationCompat
@@ -128,6 +127,15 @@ class KavachService : Service() {
     // userWantsProtection = user explicitly enabled protection (survives kills)
     private var shouldListen        = false
     var userWantsProtection = false
+
+    // Tracks consecutive ERROR_NETWORK/ERROR_NETWORK_TIMEOUT failures.
+    // A few in a row during a brief connectivity blip is normal and
+    // silently retried — but past a threshold it almost always means
+    // the device has no usable internet connection for Google's speech
+    // backend, and the user deserves to know that instead of the app
+    // just silently doing nothing when they say the trigger phrase.
+    private var consecutiveNetworkErrors = 0
+    private var networkWarningShown = false
 
     var isListening = false
         private set
@@ -242,6 +250,8 @@ class KavachService : Service() {
         userWantsProtection = true
         if (shouldListen) return
         shouldListen = true
+        consecutiveNetworkErrors = 0
+        networkWarningShown = false
         updateNotification("👂 Listening for distress keywords...")
         Log.i(TAG, "Protection started — userWantsProtection=true")
         startKeywordListening()
@@ -335,6 +345,10 @@ class KavachService : Service() {
 
             override fun onResults(results: Bundle?) {
                 isListening = false
+                if (consecutiveNetworkErrors > 0) {
+                    consecutiveNetworkErrors = 0
+                    networkWarningShown = false
+                }
                 val matches = results
                     ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
                     ?: run { if (shouldListen) restartListeningAfter(200); return }
@@ -363,11 +377,34 @@ class KavachService : Service() {
 
             override fun onError(error: Int) {
                 isListening = false
+
+                if (error == SpeechRecognizer.ERROR_NETWORK ||
+                    error == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) {
+                    consecutiveNetworkErrors++
+                    if (consecutiveNetworkErrors >= 4 && !networkWarningShown) {
+                        networkWarningShown = true
+                        Log.e(TAG, "⚠️ $consecutiveNetworkErrors consecutive network errors — " +
+                                "voice detection likely has no usable internet connection")
+                        onStatusUpdate?.invoke("no_network")
+                        updateNotification("⚠️ No internet — voice detection paused. Check your connection.")
+                    }
+                } else {
+                    // Any non-network error resets the streak — we only
+                    // want to warn about a sustained connectivity problem,
+                    // not one blip in an otherwise-healthy session.
+                    if (consecutiveNetworkErrors > 0) {
+                        consecutiveNetworkErrors = 0
+                        networkWarningShown = false
+                    }
+                }
+
                 val delay = when (error) {
                     SpeechRecognizer.ERROR_NO_MATCH,
                     SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> 400L
                     SpeechRecognizer.ERROR_AUDIO           -> 1000L
                     SpeechRecognizer.ERROR_RECOGNIZER_BUSY -> 2000L
+                    SpeechRecognizer.ERROR_NETWORK,
+                    SpeechRecognizer.ERROR_NETWORK_TIMEOUT -> 1500L
                     SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> {
                         Log.e(TAG, "RECORD_AUDIO permission missing!"); 5000L
                     }
@@ -688,15 +725,27 @@ class MainActivity : FlutterActivity() {
 
             kavachService?.onKeywordDetected = { keyword ->
                 runOnUiThread {
-                    flutterEngine?.dartExecutor?.binaryMessenger?.let { m ->
-                        MethodChannel(m, SPEECH_CHANNEL).invokeMethod("onKeywordDetected", keyword)
+                    try {
+                        if (!isFinishing && !isDestroyed) {
+                            flutterEngine?.dartExecutor?.binaryMessenger?.let { m ->
+                                MethodChannel(m, SPEECH_CHANNEL).invokeMethod("onKeywordDetected", keyword)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "onKeywordDetected callback after Activity death: ${e.message}")
                     }
                 }
             }
             kavachService?.onStatusUpdate = { status ->
                 runOnUiThread {
-                    flutterEngine?.dartExecutor?.binaryMessenger?.let { m ->
-                        MethodChannel(m, SPEECH_CHANNEL).invokeMethod("onStatusUpdate", status)
+                    try {
+                        if (!isFinishing && !isDestroyed) {
+                            flutterEngine?.dartExecutor?.binaryMessenger?.let { m ->
+                                MethodChannel(m, SPEECH_CHANNEL).invokeMethod("onStatusUpdate", status)
+                            }
+                        }
+                    } catch (e: Exception) {
+                        Log.w("MainActivity", "onStatusUpdate callback after Activity death: ${e.message}")
                     }
                 }
             }
@@ -837,9 +886,23 @@ class MainActivity : FlutterActivity() {
                                             mp.start()
                                         } catch (_: Exception) {}
                                     } else {
-                                        // All plays done — stop and release
+                                        // All plays done — stop, release,
+                                        // and tell Dart so it can start
+                                        // recording on the REAL completion
+                                        // event instead of a guessed timer.
                                         releasePlayer()
                                         Log.i("MainActivity", "Siren: $times plays complete")
+                                        runOnUiThread {
+                                            try {
+                                                if (!isFinishing && !isDestroyed) {
+                                                    flutterEngine?.dartExecutor?.binaryMessenger?.let { m ->
+                                                        MethodChannel(m, SIREN_CHANNEL).invokeMethod("onSirenComplete", null)
+                                                    }
+                                                }
+                                            } catch (e: Exception) {
+                                                Log.w("MainActivity", "onSirenComplete callback after Activity death: ${e.message}")
+                                            }
+                                        }
                                     }
                                 }
                                 prepare()
@@ -852,14 +915,24 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
-                    // ── Lock screen (requires FLAG_KEEP_SCREEN_ON) ──
+                    // ── Screen pinning ──────────────────────────────
+                    // FIX: the previous implementation only kept the
+                    // display ON and visible over the keyguard — it did
+                    // NOT stop anyone from swiping/pressing Home/Back to
+                    // leave the app. That's the opposite of the stated
+                    // "attacker can't stop the SOS" goal.
+                    //
+                    // startLockTask() is Android's built-in screen-pinning
+                    // API: once pinned, Home/Recents/Back are suppressed
+                    // and the OS shows "Screen pinned" — exiting requires
+                    // a long-press Back+Recents gesture, and if the user
+                    // has enabled Settings > Security > "Ask for PIN
+                    // before unpinning", it also requires the device
+                    // credential. No extra permission or device-owner
+                    // status is needed to call this on a regular app.
                     "lockScreen" -> {
                         try {
-                            // Keep screen on but locked so user sees SOS UI
                             window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                            val km = getSystemService(KEYGUARD_SERVICE) as KeyguardManager
-                            // On Android 26+ we can request dismiss keyguard
-                            // On older: just turn screen on, keyguard handles lock
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
                                 setShowWhenLocked(true)
                                 setTurnScreenOn(true)
@@ -870,11 +943,29 @@ class MainActivity : FlutterActivity() {
                                     WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                                 )
                             }
-                            Log.i("MainActivity", "Screen lock flags set")
+                            startLockTask()
+                            Log.i("MainActivity", "Screen pinned (startLockTask)")
                             result.success("locked")
                         } catch (e: Exception) {
                             Log.w("MainActivity", "Lock screen: ${e.message}")
                             result.success("lock_unavailable")
+                        }
+                    }
+
+                    // Called when the user explicitly stops an SOS from
+                    // inside the (still-visible, pinned) app UI — the one
+                    // legitimate way to exit lock task mode, since it
+                    // requires actually interacting with the SOS screen
+                    // rather than just switching away from it.
+                    "unlockScreen" -> {
+                        try {
+                            stopLockTask()
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                            Log.i("MainActivity", "Screen unpinned (stopLockTask)")
+                            result.success("unlocked")
+                        } catch (e: Exception) {
+                            Log.w("MainActivity", "Unlock screen: ${e.message}")
+                            result.success("unlock_unavailable")
                         }
                     }
 
@@ -947,6 +1038,18 @@ class MainActivity : FlutterActivity() {
 
     override fun onDestroy() {
         kavachService?.flutterEngineAlive = false
+        // CRITICAL FIX: these closures captured `this` (the Activity) via
+        // flutterEngine/runOnUiThread. KavachService outlives the Activity
+        // (it's a separate Service), so if we don't clear them here, the
+        // next native speech event (e.g. mic restart after swipe-away)
+        // invokes a closure pointing at a destroyed Activity — calling
+        // flutterEngine on it throws a NullPointerException that is
+        // NOT caught anywhere, crashing the whole app process.
+        // ensureServiceBound() / onServiceConnected() re-assigns these
+        // callbacks the next time the app is reopened, so it's always
+        // safe to null them here.
+        kavachService?.onKeywordDetected = null
+        kavachService?.onStatusUpdate = null
         releasePlayer()
         if (serviceBound) {
             try { unbindService(serviceConnection) } catch (_: Exception) {}

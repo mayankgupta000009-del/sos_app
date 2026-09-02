@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../config/kavach_theme.dart';
 
 /// Premium Safety Tips Screen with educational content
@@ -208,7 +209,7 @@ class _SafetyTipsScreenState extends State<SafetyTipsScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
+        gradient: const LinearGradient(
           colors: [
             KavachTheme.saffron,
             KavachTheme.saffronDark,
@@ -305,7 +306,7 @@ class _SafetyTipsScreenState extends State<SafetyTipsScreen> {
         crossAxisCount: 2,
         crossAxisSpacing: 10,
         mainAxisSpacing: 10,
-        childAspectRatio: 2.2,
+        childAspectRatio: 1.95,
       ),
       itemBuilder: (context, index) => _helplineCard(_helplines[index]),
     );
@@ -321,7 +322,7 @@ class _SafetyTipsScreenState extends State<SafetyTipsScreen> {
           _showCallDialog(helpline);
         },
         child: Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
@@ -451,19 +452,39 @@ class _SafetyTipsScreenState extends State<SafetyTipsScreen> {
                 borderRadius: BorderRadius.circular(12),
               ),
             ),
-            onPressed: () {
-              // In production, this would use url_launcher to call
+            onPressed: () async {
               Navigator.pop(ctx);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text('Calling ${helpline.number}...'),
-                  backgroundColor: helpline.color,
-                  behavior: SnackBarBehavior.floating,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              );
+              final telUri = Uri(scheme: 'tel', path: helpline.number);
+              try {
+                final launched = await launchUrl(telUri);
+                if (!launched && mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content:
+                          Text('Could not open dialer for ${helpline.number}'),
+                      backgroundColor: helpline.color,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
+                }
+              } catch (e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content:
+                          Text('Could not open dialer for ${helpline.number}'),
+                      backgroundColor: helpline.color,
+                      behavior: SnackBarBehavior.floating,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                  );
+                }
+              }
             },
           ),
         ],

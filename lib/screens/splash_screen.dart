@@ -92,16 +92,16 @@ class _SplashScreenState extends State<SplashScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             colors: [
               KavachTheme.saffron,
               KavachTheme.saffronDark,
-              const Color(0xFF8B2E10),
+              Color(0xFF8B2E10),
             ],
-            stops: const [0.0, 0.6, 1.0],
+            stops: [0.0, 0.6, 1.0],
           ),
         ),
         child: Stack(
@@ -280,7 +280,7 @@ class _SplashScreenState extends State<SplashScreen>
           ),
         ],
       ),
-      child: Icon(
+      child: const Icon(
         Icons.shield_rounded,
         size: 72,
         color: KavachTheme.saffron,

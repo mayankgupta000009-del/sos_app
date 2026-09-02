@@ -4,11 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'notification_service.dart';
-import 'sos_service.dart';
-import 'siren_service.dart';
-import 'recording_service.dart';
 import 'contact_service.dart';
 import 'verification_service.dart';
+import 'kavach_service_contracts.dart';
 
 // ═══════════════════════════════════════════════════════════════════
 // KavachListener — fixed version
@@ -40,11 +38,11 @@ class KavachListener {
   static const _sirenChannel = MethodChannel('com.example.mobile_app/siren');
 
   final NotificationService _notif = NotificationService();
-  final VerificationService _verifier = VerificationService();
+  final DistressVerifier _verifier;
 
-  final SOSService sosService;
-  final SirenService sirenService;
-  final RecordingService recordingService;
+  final SOSSender sosService;
+  final SirenPlayer sirenService;
+  final RecordingStarter recordingService;
   final ContactService contactService;
 
   bool _protectionMode = false;
@@ -72,19 +70,22 @@ class KavachListener {
   Function()? onCountdownStart;
   Function()? onCountdownCancel;
   Function()? onRecordingStarted; // new — tells UI recording began
+  Function()? onNetworkWarning; // new — native reports no usable network for speech
 
   KavachListener({
     required this.sosService,
     required this.sirenService,
     required this.recordingService,
     required this.contactService,
+    DistressVerifier? verificationService,
     this.onStatusUpdate,
     this.onSosStateChange,
     this.onCountdownTick,
     this.onCountdownStart,
     this.onCountdownCancel,
     this.onRecordingStarted,
-  }) {
+    this.onNetworkWarning,
+  }) : _verifier = verificationService ?? VerificationService() {
     if (Platform.isAndroid) {
       _speechChannel.setMethodCallHandler((call) async {
         switch (call.method) {
@@ -103,6 +104,18 @@ class KavachListener {
                 !_isCountingDown &&
                 !_isVerifying) {
               onStatusUpdate?.call('सुन रहा हूँ... Listening...');
+            } else if (status == 'no_network') {
+              // Native side detected several consecutive
+              // SpeechRecognizer network errors in a row — Android's
+              // voice recognition needs a working internet connection,
+              // and without one the mic silently does nothing from the
+              // user's perspective. Surface this clearly instead of
+              // leaving the user wondering why saying the trigger
+              // phrase had no effect.
+              debugPrint('[Kavach] ⚠️ Native reports no usable network for speech recognition');
+              onStatusUpdate?.call(
+                  '⚠️ No internet — voice detection paused. Check your connection.');
+              onNetworkWarning?.call();
             }
             break;
         }
@@ -143,6 +156,16 @@ class KavachListener {
   // Repeat threshold fires immediately even during Gemini wait.
   // ════════════════════════════════════════════════════════════════
 
+  // TEST HOOK: in production, _handleKeywordHit is only reachable via
+  // the native speech MethodChannel handler above, which is only
+  // registered when Platform.isAndroid is true — unreachable from a
+  // host-run `flutter test`. This exposes the same logic under a
+  // @visibleForTesting name so the keyword-counting / repeat-threshold
+  // state machine can actually be unit tested. Not called anywhere in
+  // production code — behavior is unchanged.
+  @visibleForTesting
+  void debugHandleKeywordHit(String keyword) => _handleKeywordHit(keyword);
+
   void _handleKeywordHit(String keyword) {
     if (_isCountingDown || _sosTriggered) return;
 
@@ -151,7 +174,7 @@ class KavachListener {
 
     _keywordResetTimer?.cancel();
     _keywordResetTimer = Timer(
-      Duration(seconds: _repeatWindowSecs),
+      const Duration(seconds: _repeatWindowSecs),
       () {
         _keywordCount = 0;
         debugPrint('[Kavach] Counter reset after silence');
@@ -386,6 +409,20 @@ class KavachListener {
     }
   }
 
+  // Releases the screen pin (startLockTask) set by _lockScreen — call
+  // this only when the user has explicitly interacted with the SOS
+  // screen to stop it themselves, never automatically.
+  void _unlockScreen() {
+    if (Platform.isAndroid) {
+      try {
+        _sirenChannel.invokeMethod('unlockScreen');
+        debugPrint('[Kavach] 🔓 Screen unpinned');
+      } catch (e) {
+        debugPrint('[Kavach] ⚠️ Screen unlock: $e');
+      }
+    }
+  }
+
   // ════════════════════════════════════════════════════════════════
   // MANUAL SOS
   // ════════════════════════════════════════════════════════════════
@@ -417,6 +454,11 @@ class KavachListener {
       await _notif.showSOSStopped();
     } catch (_) {}
 
+    // Release the screen pin set by _lockScreen() in _handleSOSTrigger.
+    // This only runs from an explicit user action (stopSOS is called
+    // from the UI's cancel button), never automatically.
+    _unlockScreen();
+
     _keywordCount = 0;
     onSosStateChange?.call(false);
 
@@ -443,6 +485,7 @@ class KavachListener {
     _keywordCount = 0;
     _keywordResetTimer?.cancel();
     _countdownTimer?.cancel();
+    _unlockScreen(); // safety net in case a pin was still active
 
     if (Platform.isAndroid) {
       try {

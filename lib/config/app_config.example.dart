@@ -1,11 +1,12 @@
 // app_config.example.dart — TEMPLATE FILE (safe to commit)
 //
-// INSTRUCTIONS:
-//   1. Copy this file to app_config.dart
-//   2. Replace placeholder values with your actual API keys
-//   3. Never commit app_config.dart to version control
+// This file is the *committed* reference copy of AppConfig. The real
+// app_config.dart (gitignored) should look structurally identical to
+// this — the only thing that differs between machines/CI is the
+// --dart-define flags passed at build time, not any file content.
 //
-// ⚠️ app_config.dart is in .gitignore — keep your keys safe!
+// See the comment block at the top of app_config.dart for the full
+// --dart-define / --dart-define-from-file build instructions.
 
 class AppConfig {
   // ── Server URLs ───────────────────────────────────────────────
@@ -17,15 +18,21 @@ class AppConfig {
   static const String locationUrl =
       'https://your-server.onrender.com/api/location';
 
-  // ── Server API Key ────────────────────────────────────────────
-  // Generate with: node -e "console.log(require('crypto').randomBytes(24).toString('hex'))"
-  // Must match API_KEY environment variable on your server
-  static const String serverApiKey = 'YOUR_SERVER_API_KEY_HERE';
+  // ── Server API Key (ADMIN key — dashboard GET/DELETE only) ─────
+  // Not used by the app's own SOS/location writes — those authenticate
+  // with a per-device token from DeviceAuthService instead. Only
+  // relevant if you build an in-app admin view.
+  static const String serverApiKey = String.fromEnvironment(
+    'SERVER_API_KEY',
+    defaultValue: '',
+  );
 
   // ── AI API Key (Gemini) ────────────────────────────────────────
   // Get your free API key at: https://aistudio.google.com/app/apikey
-  // This is used for AI-powered distress verification
-  static const String geminiApiKey = 'YOUR_GEMINI_API_KEY_HERE';
+  static const String geminiApiKey = String.fromEnvironment(
+    'GEMINI_API_KEY',
+    defaultValue: '',
+  );
 
   // ── Configuration Flags ────────────────────────────────────────
   static const bool enableAiVerification = true;
@@ -39,16 +46,11 @@ class AppConfig {
   static const int countdownSeconds = 3;
 
   // ── Validation ─────────────────────────────────────────────────
-  static bool get isConfigured {
-    return geminiApiKey != 'YOUR_GEMINI_API_KEY_HERE' &&
-        serverApiKey != 'YOUR_SERVER_API_KEY_HERE' &&
-        geminiApiKey.isNotEmpty &&
-        serverApiKey.isNotEmpty;
-  }
+  static bool get isConfigured => geminiApiKey.isNotEmpty;
 
   static String get configurationStatus {
     if (!isConfigured) {
-      return '⚠️ Configuration Required: Please set API keys in app_config.dart';
+      return '⚠️ Configuration Required: pass --dart-define=GEMINI_API_KEY=... at build time';
     }
     return '✅ Configuration Valid';
   }

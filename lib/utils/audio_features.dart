@@ -32,8 +32,10 @@ class AudioFeatures {
     int rows = 64;
     int cols = 174;
 
-    List<List<double>> spec =
-        List.generate(rows, (_) => List.filled(cols, 0.0));
+    List<List<double>> spec = List.generate(
+      rows,
+      (_) => List.filled(cols, 0.0),
+    );
 
     int frameSize = samples.length ~/ cols;
 

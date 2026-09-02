@@ -3,7 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// SOSHistoryService — Tracks history of SOS events
-/// 
+///
 /// Stores locally using SharedPreferences.
 /// Each event records: timestamp, location, duration, contacts notified, etc.
 
@@ -64,8 +64,18 @@ class SOSEvent {
 
   String get formattedDate {
     final months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return '${timestamp.day} ${months[timestamp.month - 1]} ${timestamp.year}';
   }
@@ -101,9 +111,7 @@ class SOSHistoryService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getStringList(_key) ?? [];
-      _events = raw
-          .map((e) => SOSEvent.fromJson(jsonDecode(e)))
-          .toList()
+      _events = raw.map((e) => SOSEvent.fromJson(jsonDecode(e))).toList()
         ..sort((a, b) => b.timestamp.compareTo(a.timestamp));
       debugPrint('[SOSHistory] Loaded ${_events.length} events');
     } catch (e) {
@@ -114,12 +122,12 @@ class SOSHistoryService {
 
   Future<void> addEvent(SOSEvent event) async {
     _events.insert(0, event); // Add to beginning (most recent first)
-    
+
     // Keep only recent events
     if (_events.length > _maxHistoryItems) {
       _events = _events.take(_maxHistoryItems).toList();
     }
-    
+
     await _saveHistory();
     debugPrint('[SOSHistory] Added event: ${event.id}');
   }

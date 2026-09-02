@@ -13,7 +13,7 @@ class KavachTheme {
   static const Color saffronLight = Color(0xFFFFAB76);
   static const Color saffronDark = Color(0xFFBF360C);
   static const Color coral = Color(0xFFFF8A50);
-  
+
   // Emergency Colors
   static const Color crimson = Color(0xFFD32F2F);
   static const Color crimsonLight = Color(0xFFFF5252);

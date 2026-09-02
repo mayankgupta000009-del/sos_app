@@ -33,12 +33,12 @@ class _PremiumEmptyStateState extends State<PremiumEmptyState>
   @override
   void initState() {
     super.initState();
-    
+
     _floatCtrl = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
     )..repeat(reverse: true);
-    
+
     _floatAnim = Tween<double>(begin: -10.0, end: 10.0).animate(
       CurvedAnimation(parent: _floatCtrl, curve: Curves.easeInOut),
     );
@@ -103,7 +103,7 @@ class _PremiumEmptyStateState extends State<PremiumEmptyState>
                   ),
                 ),
                 const SizedBox(height: 28),
-                
+
                 // Title
                 Text(
                   widget.title,
@@ -114,7 +114,7 @@ class _PremiumEmptyStateState extends State<PremiumEmptyState>
                   ),
                 ),
                 const SizedBox(height: 8),
-                
+
                 // Subtitle
                 Text(
                   widget.subtitle,
@@ -125,7 +125,7 @@ class _PremiumEmptyStateState extends State<PremiumEmptyState>
                   ),
                   textAlign: TextAlign.center,
                 ),
-                
+
                 if (widget.actionLabel != null) ...[
                   const SizedBox(height: 32),
                   _buildActionButton(),
@@ -242,7 +242,7 @@ class PremiumStatusCard extends StatelessWidget {
                 child: Icon(icon, color: color, size: 22),
               ),
               const SizedBox(width: 14),
-              
+
               // Text content
               Expanded(
                 child: Column(
@@ -267,7 +267,7 @@ class PremiumStatusCard extends StatelessWidget {
                   ],
                 ),
               ),
-              
+
               if (trailing != null) trailing!,
             ],
           ),
@@ -308,21 +308,26 @@ class _PremiumCardState extends State<PremiumCard> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTapDown: widget.onTap != null 
-          ? (_) => setState(() => _isPressed = true) 
+      onTapDown: widget.onTap != null
+          ? (_) => setState(() => _isPressed = true)
           : null,
-      onTapUp: widget.onTap != null 
+      onTapUp: widget.onTap != null
           ? (_) {
               setState(() => _isPressed = false);
               widget.onTap!();
-            } 
+            }
           : null,
       onTapCancel: () => setState(() => _isPressed = false),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 200),
         curve: Curves.easeOut,
         transform: Matrix4.identity()
-          ..scale(_isPressed ? 0.98 : 1.0),
+          ..scaleByDouble(
+            _isPressed ? 0.98 : 1.0,
+            _isPressed ? 0.98 : 1.0,
+            1.0,
+            1.0,
+          ),
         padding: widget.padding,
         decoration: BoxDecoration(
           color: widget.backgroundColor ?? Colors.white,
@@ -331,7 +336,8 @@ class _PremiumCardState extends State<PremiumCard> {
           boxShadow: widget.boxShadow ??
               [
                 BoxShadow(
-                  color: Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.06),
+                  color:
+                      Colors.black.withValues(alpha: _isPressed ? 0.02 : 0.06),
                   blurRadius: _isPressed ? 8 : 16,
                   offset: Offset(0, _isPressed ? 2 : 4),
                 ),

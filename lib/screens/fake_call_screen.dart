@@ -450,7 +450,7 @@ class _FakeCallScreenState extends State<FakeCallScreen>
             ),
             const SizedBox(height: 12),
             Text(
-              '${_selectedDelay} seconds',
+              '$_selectedDelay seconds',
               style: const TextStyle(
                 color: KavachTheme.mint,
                 fontSize: 48,
@@ -642,9 +642,9 @@ class _FakeCallScreenState extends State<FakeCallScreen>
               Container(
                 width: 140,
                 height: 140,
-                decoration: BoxDecoration(
+                decoration: const BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
+                  gradient: LinearGradient(
                     colors: [Color(0xFF4A9EFF), Color(0xFF2E7BE0)],
                   ),
                 ),
