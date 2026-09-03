@@ -70,7 +70,6 @@ class KavachListener {
   Function()? onCountdownStart;
   Function()? onCountdownCancel;
   Function()? onRecordingStarted; // new — tells UI recording began
-  Function()? onNetworkWarning; // new — native reports no usable network for speech
 
   KavachListener({
     required this.sosService,
@@ -84,7 +83,7 @@ class KavachListener {
     this.onCountdownStart,
     this.onCountdownCancel,
     this.onRecordingStarted,
-    this.onNetworkWarning,
+    required Null Function() onNetworkWarning,
   }) : _verifier = verificationService ?? VerificationService() {
     if (Platform.isAndroid) {
       _speechChannel.setMethodCallHandler((call) async {
@@ -104,18 +103,6 @@ class KavachListener {
                 !_isCountingDown &&
                 !_isVerifying) {
               onStatusUpdate?.call('सुन रहा हूँ... Listening...');
-            } else if (status == 'no_network') {
-              // Native side detected several consecutive
-              // SpeechRecognizer network errors in a row — Android's
-              // voice recognition needs a working internet connection,
-              // and without one the mic silently does nothing from the
-              // user's perspective. Surface this clearly instead of
-              // leaving the user wondering why saying the trigger
-              // phrase had no effect.
-              debugPrint('[Kavach] ⚠️ Native reports no usable network for speech recognition');
-              onStatusUpdate?.call(
-                  '⚠️ No internet — voice detection paused. Check your connection.');
-              onNetworkWarning?.call();
             }
             break;
         }

@@ -76,6 +76,21 @@ Future<void> _bootstrap() async {
     debugPrint('[Main] Configuration check failed: $e');
   }
 
+  // Step 0: Validate configuration
+  try {
+    if (!AppConfig.isConfigured) {
+      debugPrint('[Main] ⚠️ ${AppConfig.configurationStatus}');
+      debugPrint(
+          '[Main] Please configure API keys in lib/config/app_config.dart');
+      debugPrint(
+          '[Main] Copy app_config.example.dart to app_config.dart and update keys');
+    } else {
+      debugPrint('[Main] ✅ ${AppConfig.configurationStatus}');
+    }
+  } catch (e) {
+    debugPrint('[Main] Configuration check failed: $e');
+  }
+
   // Step 1: Request all permissions (with error handling)
   try {
     await PermissionService.requestAllPermissions();

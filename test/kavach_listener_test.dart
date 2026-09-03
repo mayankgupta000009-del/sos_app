@@ -25,7 +25,8 @@ class FakeSOSSender implements SOSSender {
   @override
   Future<SOSResult> sendSOS(ContactService contactService) async {
     callCount++;
-    return SOSResult(success: true, message: 'fake sos sent', sessionId: 'fake-session');
+    return SOSResult(
+        success: true, message: 'fake sos sent', sessionId: 'fake-session');
   }
 }
 
@@ -37,7 +38,8 @@ class FakeSirenPlayer implements SirenPlayer {
   FakeSirenPlayer({this.autoComplete = true});
 
   @override
-  Future<void> startSirenTimes({int times = 3, VoidCallback? onFinished}) async {
+  Future<void> startSirenTimes(
+      {int times = 3, VoidCallback? onFinished}) async {
     startCount++;
     if (autoComplete) {
       // Simulate the native completion event firing almost immediately,
@@ -111,6 +113,7 @@ Harness buildHarness({
     recordingService: recording,
     contactService: ContactService(),
     verificationService: verifier,
+    onNetworkWarning: () {},
   );
 
   return (
@@ -124,7 +127,8 @@ Harness buildHarness({
 
 void main() {
   group('KavachListener — repeat-threshold path', () {
-    test('3rd keyword hit within the window triggers SOS immediately, '
+    test(
+        '3rd keyword hit within the window triggers SOS immediately, '
         'bypassing verification entirely', () async {
       final h = buildHarness(
         // If verification were consulted, this would resolve to "safe"
@@ -154,7 +158,8 @@ void main() {
   });
 
   group('KavachListener — verification safety-first fallback', () {
-    test('Gemini/verifier error still results in distress being treated '
+    test(
+        'Gemini/verifier error still results in distress being treated '
         'as true (safety-first)', () async {
       // VerificationResult.error is the canned "treat as distress"
       // result used throughout verification_service.dart's catch
@@ -178,8 +183,7 @@ void main() {
   });
 
   group('KavachListener — siren-then-recording sequencing', () {
-    test('when siren completes normally, recording starts after it',
-        () async {
+    test('when siren completes normally, recording starts after it', () async {
       final h = buildHarness(sirenAutoComplete: true);
 
       await h.listener.startProtection();
@@ -195,8 +199,7 @@ void main() {
           reason: 'Recording should start once siren reports completion');
     });
 
-    test('stopSOS before siren completes does NOT start recording',
-        () async {
+    test('stopSOS before siren completes does NOT start recording', () async {
       final h = buildHarness(sirenAutoComplete: false);
 
       await h.listener.startProtection();
@@ -230,8 +233,7 @@ void main() {
   });
 
   group('KavachListener — countdown lifecycle', () {
-    test('manualSOS starts a countdown, not an immediate trigger',
-        () async {
+    test('manualSOS starts a countdown, not an immediate trigger', () async {
       final h = buildHarness();
       bool countdownStarted = false;
       h.listener.onCountdownStart = () => countdownStarted = true;
